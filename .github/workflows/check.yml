@@ -43,8 +43,12 @@ jobs:
           # base は checkout した木にする (lock に残るので、switch が評価し直しても同じ base になる)
           nix flake lock --override-input base "path:$GITHUB_WORKSPACE"
 
-          # generic が自動で選ばれ、activation が最後まで通る。既存の dotfile は -b で退避する
-          nix run .#switch -- -b backup 2>&1 | tee switch.log
+          # generic が自動で選ばれ、activation が最後まで通る。既存の dotfile は -b で退避する。
+          # 実機のデスクトップにはセッションの D-Bus があり、home-manager の dconf の設定はそこへ書く。
+          # runner には無いので、Ubuntu の dbus-run-session で用意する (無いと home-manager が Nix の dbus で
+          # 立てようとし、/etc/dbus-1/session.conf が無くて落ちる)。
+          command -v dbus-run-session >/dev/null || sudo apt-get install -y -qq dbus-daemon
+          /usr/bin/dbus-run-session -- nix run .#switch -- -b backup 2>&1 | tee switch.log
           grep -q '土台 = generic' switch.log
 
           # 当たった結果を確かめる
