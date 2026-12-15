@@ -1,5 +1,15 @@
 { pkgs, ... }:
 {
+  # ディレクトリごとの環境 (.envrc)。nix-direnv で use flake を速くする。
+  # zsh への組み込みは home-manager の既定 (enableZshIntegration) で入る。
+  programs.direnv = {
+    enable = true;
+    nix-direnv.enable = true;
+  };
+
+  # GitLab の CLI
+  home.packages = [ pkgs.glab ];
+
   # エディタ (VS Code)
   programs.vscode = {
     enable = true;
