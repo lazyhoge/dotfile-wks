@@ -11,7 +11,7 @@ let
   check = pkgs.writeShellScript "lh-base-check" ''
     marker="''${LH_NIXOS_MARKER:-/etc/NIXOS}"
     if [ "${cfg}" = generic ] && [ -e "$marker" ]; then
-      echo "lh.base = \"generic\" なのに、この機械は NixOS ($marker がある)。homeConfigurations.desktop を選ぶ (nix run .#switch なら自動で選ばれる)" >&2
+      echo "lh.base = \"generic\" なのに、この機械は NixOS ($marker がある)。homeConfigurations.nixos を選ぶ (nix run .#switch なら自動で選ばれる)" >&2
       exit 1
     fi
     if [ "${cfg}" = nixos ] && [ ! -e "$marker" ]; then

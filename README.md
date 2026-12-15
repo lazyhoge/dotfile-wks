@@ -176,7 +176,7 @@ agent は NixOS の `services.gnome.gcr-ssh-agent` (GNOME と一緒に有効に�
 ssh-keygen -t ed25519 -C <この機械の名前>
 # 公開鍵 (~/.ssh/id_ed25519.pub) を GitHub / GitLab に登録する
 # (認証用の鍵と、署名用の鍵 (Signing Key) の両方に登録する)
-home-manager switch --flake ~/.dotfile#desktop   # allowed_signers が鍵から作られる
+nix run ~/.dotfile#switch   # allowed_signers が鍵から作られる
 ```
 
 - 鍵が無いうちは、`lh.git.signingKey` を入れていると **commit が署名で落ちます** (`No such file` など)。
@@ -230,7 +230,7 @@ MOK に登録する鍵は、lanzaboote の `pkiBundle` の db 鍵 (`/var/lib/sbc
 ## 構造
 
 ```
-flake.nix                                  nixosModules / homeModules (部品) / nixosConfigurations.{<hostname>,example} / homeConfigurations.{desktop,generic,example} / apps.switch / checks
+flake.nix                                  nixosModules / homeModules (部品) / nixosConfigurations.{<hostname>,example} / homeConfigurations.{nixos,generic,example} / apps.switch / checks
 hosts/workstation/                         機械の設定 (lh.* の有効化・ユーザ)。ホスト名は flake.nix の hostname
   hardware-configuration.nix               仮のもの (下の手順で機械のものに差し替える)
 modules/nixos/
@@ -293,7 +293,7 @@ cp /etc/nixos/hardware-configuration.nix ~/.dotfile/hosts/workstation/hardware-c
 # 3. NixOS を当てる (flakes がまだ有効でなければ NIX_CONFIG="experimental-features = nix-command flakes" を付ける)
 nixos-rebuild switch --flake ~/.dotfile#<hostname> --sudo   # <hostname> は flake.nix の hostname の値
 
-# 4. home-manager (初回も以後も、これ1つ。NixOS なら desktop、それ以外なら generic を自動で選ぶ)
+# 4. home-manager (初回も以後も、これ1つ。NixOS なら nixos、それ以外なら generic を自動で選ぶ)
 cd ~/.dotfile && nix run .#switch
 ```
 
@@ -306,7 +306,7 @@ git の名前とメールは `home/default.nix` にあります (メールは仮
 
 ### 入口の選び方 (`nix run .#switch`)
 
-`nix run .#switch` は `/etc/NIXOS` があれば `.#desktop` (`lh.base = "nixos"`)、無ければ `.#generic` (`lh.base = "generic"`) を選び、
+`nix run .#switch` は `/etc/NIXOS` があれば `.#nixos` (`lh.base = "nixos"`)、無ければ `.#generic` (`lh.base = "generic"`) を選び、
 この flake が lock した home-manager で `home-manager switch --flake <この flake>#<選んだ名前>` を打ちます。追加の引数はそのまま渡します
 (例: `nix run .#switch -- -b backup`)。`nix run ~/.dotfile#switch` でも動きます。
 

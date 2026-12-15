@@ -57,7 +57,7 @@
             if [ -e "''${LH_NIXOS_MARKER:-/etc/NIXOS}" ]; then base=nixos; else base=generic; fi
           fi
           case "$base" in
-            nixos) name=desktop ;;
+            nixos) name=nixos ;;
             generic) name=generic ;;
             *) echo "LH_BASE は nixos か generic: $base" >&2; exit 1 ;;
           esac
@@ -191,7 +191,7 @@
       #   desktop: NixOS の上。 generic: Ubuntu など NixOS 以外の上。
       # どちらを選ぶかは `nix run .#switch` が /etc/NIXOS で自動で決める。
       homeConfigurations = {
-        desktop = mkHome "nixos";
+        nixos = mkHome "nixos";
         generic = mkHome "generic";
       };
 
@@ -229,11 +229,11 @@
             echo ${drvPath} > $out
           '';
 
-        eval-home-desktop =
+        eval-home-nixos =
           let
-            drvPath = builtins.unsafeDiscardStringContext inputs.self.homeConfigurations.desktop.activationPackage.drvPath;
+            drvPath = builtins.unsafeDiscardStringContext inputs.self.homeConfigurations.nixos.activationPackage.drvPath;
           in
-          pkgs.runCommand "eval-home-desktop" { } ''
+          pkgs.runCommand "eval-home-nixos" { } ''
             echo ${drvPath} > $out
           '';
 
@@ -258,7 +258,7 @@
                 inputs.self.nixosConfigurations.${hostname}.config.services.displayManager.sessionPackages;
             sessionHyprlandPkg = sessionHyprland.hyprland;
             homeHyprland =
-              inputs.self.homeConfigurations.desktop.config.wayland.windowManager.hyprland.finalPackage;
+              inputs.self.homeConfigurations.nixos.config.wayland.windowManager.hyprland.finalPackage;
             same = sessionHyprlandPkg.outPath == homeHyprland.outPath;
           in
           if same then
