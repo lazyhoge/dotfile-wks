@@ -38,6 +38,10 @@
     apps.wireshark.enable = true;
   };
 
+  # ログイン画面で最初に選ばれているセッション (GDM は利用者が最後に選んだものを覚えるので、
+  # 一度 GNOME を選ぶと次からは GNOME になる)。
+  services.displayManager.defaultSession = "hyprland";
+
   # hostname は flake.nix の specialArgs から受け取る
   networking.hostName = hostname;
 

@@ -198,19 +198,20 @@
           let
             lib = inputs.nixpkgs.lib;
             sessionHyprland =
-              lib.findFirst (p: (p.pname or "") == "hyprland")
+              lib.findFirst (p: (p.name or "") == "hyprland-session")
                 (throw "${hostname} の displayManager.sessionPackages に hyprland が無い")
                 inputs.self.nixosConfigurations.${hostname}.config.services.displayManager.sessionPackages;
+            sessionHyprlandPkg = sessionHyprland.hyprland;
             homeHyprland =
               inputs.self.homeConfigurations.desktop.config.wayland.windowManager.hyprland.finalPackage;
-            same = sessionHyprland.outPath == homeHyprland.outPath;
+            same = sessionHyprlandPkg.outPath == homeHyprland.outPath;
           in
           if same then
             pkgs.runCommand "hyprland-same-package" { } ''
-              echo ${builtins.unsafeDiscardStringContext sessionHyprland.outPath} > $out
+              echo ${builtins.unsafeDiscardStringContext sessionHyprlandPkg.outPath} > $out
             ''
           else
-            throw "Hyprland が食い違う: NixOS のセッション = ${sessionHyprland.outPath}, home-manager = ${homeHyprland.outPath}";
+            throw "Hyprland が食い違う: NixOS のセッション = ${sessionHyprlandPkg.outPath}, home-manager = ${homeHyprland.outPath}";
 
         # repo の中身を走査して、秘密情報らしい文字列が無いことを確かめる。
         gitleaks = pkgs.runCommand "gitleaks" { nativeBuildInputs = [ pkgs.gitleaks ]; } ''

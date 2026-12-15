@@ -25,7 +25,26 @@ in
     # package は指定せず nixpkgs の既定に従う。home-manager 側も同じ nixpkgs を見るため、
     # システム (ログイン画面から起動される実体) とユーザ (設定・portal) で版が食い違わない。
     # 食い違っていないことは flake の checks (hyprland-same-package) で確かめる。
-    services.displayManager.sessionPackages = [ pkgs.hyprland ];
+    #
+    # hyprland のパッケージは「Hyprland」と「Hyprland (uwsm-managed)」の2つのセッションを持つ。
+    # uwsm 版は NixOS の programs.uwsm が要り、home-manager の設定 (systemd.enable で
+    # hyprland-session.target を起こす) とも合わないので、ログイン画面に出さない。
+    # hyprland.desktop だけを持つ小さなパッケージを作って載せる (Exec は pkgs.hyprland の start-hyprland を指す)。
+    services.displayManager.sessionPackages = [
+      (pkgs.runCommand "hyprland-session"
+        {
+          passthru = {
+            providedSessions = [ "hyprland" ];
+            # flake の checks (hyprland-same-package) が home-manager 側と比べる実体
+            hyprland = pkgs.hyprland;
+          };
+        }
+        ''
+          mkdir -p $out/share/wayland-sessions
+          cp ${pkgs.hyprland}/share/wayland-sessions/hyprland.desktop $out/share/wayland-sessions/
+        ''
+      )
+    ];
 
     # programs.hyprland (nixos/modules/programs/wayland/{hyprland,wayland-session}.nix) が
     # 暗黙に入れていた前提のうち、GNOME が無い利用者でも要るもの。
