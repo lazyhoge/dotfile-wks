@@ -10,7 +10,10 @@
   imports = [
     inputs.self.homeModules.dev
     inputs.self.homeModules.hyprland
+    inputs.self.homeModules.base
     inputs.self.homeModules.browser
+    inputs.self.homeModules.fonts
+    inputs.self.homeModules.fcitx5
   ];
 
   # username は flake.nix の extraSpecialArgs から受け取る
@@ -19,6 +22,9 @@
     homeDirectory = "/home/${username}";
     stateVersion = "26.05";
   };
+
+  # fcitx5 は home-manager 側に置く (試し)。NixOS 側 lh.desktop.fcitx5 とはどちらか一方だけ有効にする。
+  lh.fcitx5.enable = true;
 
   # git の名前とメールはここで決める (部品の git.nix には入れない)。メールは仮の値。本人が決めたら直す。
   programs.git.settings.user = {

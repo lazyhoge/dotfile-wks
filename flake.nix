@@ -24,6 +24,48 @@
       hostname = "wks-01";
       system = "x86_64-linux";
       pkgs = inputs.nixpkgs.legacyPackages.${system};
+
+      mkHome =
+        base:
+        inputs.home-manager.lib.homeManagerConfiguration {
+          pkgs = import inputs.nixpkgs {
+            inherit system;
+            config.allowUnfree = true;
+          };
+          extraSpecialArgs = {
+            inherit inputs username;
+          };
+          modules = [
+            ./home
+            { lh.base = base; }
+          ];
+        };
+
+      # `nix run .#switch`: 土台の OS を判定して、合う home-manager の入口を当てる。
+      # 判定は /etc/NIXOS の有無 (NixOS が置く印)。LH_BASE=nixos|generic で上書きできる。
+      # flake の場所は、いま `nix run` している flake 自身 (inputs.self) を使う。
+      # `nix run ~/.dotfile#switch` でも repo の中の `nix run .#switch` でも、別の flake と取り違えず、
+      # 評価した中身と当てる中身が一致する (作業ツリーの未 commit の変更も含む)。
+      # 手元の可変なディレクトリを使いたいときは LH_FLAKE=<path> で上書きする。
+      # home-manager は、この flake が lock した版 (inputs.home-manager) を使う。
+      switch = pkgs.writeShellApplication {
+        name = "lh-switch";
+        runtimeInputs = [ inputs.home-manager.packages.${system}.home-manager ];
+        text = ''
+          base="''${LH_BASE:-}"
+          if [ -z "$base" ]; then
+            if [ -e "''${LH_NIXOS_MARKER:-/etc/NIXOS}" ]; then base=nixos; else base=generic; fi
+          fi
+          case "$base" in
+            nixos) name=desktop ;;
+            generic) name=generic ;;
+            *) echo "LH_BASE は nixos か generic: $base" >&2; exit 1 ;;
+          esac
+          flake="''${LH_FLAKE:-${inputs.self}}"
+          echo "lh-switch: 土台 = $base, 入口 = $flake#$name" >&2
+          exec home-manager switch --flake "$flake#$name" "$@"
+        '';
+      };
     in
     {
       # ------------------------------------------------------------------
@@ -58,6 +100,9 @@
         develop = ./modules/home/develop.nix;
         wezterm = ./modules/home/wezterm.nix;
         browser = ./modules/home/browser.nix;
+        base = ./modules/home/base.nix;
+        fonts = ./modules/home/fonts.nix;
+        fcitx5 = ./modules/home/fcitx5.nix;
         hyprland = ./modules/home/hyprland;
         dev = {
           imports = [
@@ -142,15 +187,17 @@
       };
 
       # 単独の home-manager。NixOS の switch とは別に当てる。
-      homeConfigurations.desktop = inputs.home-manager.lib.homeManagerConfiguration {
-        pkgs = import inputs.nixpkgs {
-          inherit system;
-          config.allowUnfree = true;
-        };
-        extraSpecialArgs = {
-          inherit inputs username;
-        };
-        modules = [ ./home ];
+      # 中身の部品は同じで、違いは lh.base (土台の OS) だけ。
+      #   desktop: NixOS の上。 generic: Ubuntu など NixOS 以外の上。
+      # どちらを選ぶかは `nix run .#switch` が /etc/NIXOS で自動で決める。
+      homeConfigurations = {
+        desktop = mkHome "nixos";
+        generic = mkHome "generic";
+      };
+
+      apps.${system}.switch = {
+        type = "app";
+        program = inputs.nixpkgs.lib.getExe switch;
       };
 
       checks.${system} = {
@@ -187,6 +234,14 @@
             drvPath = builtins.unsafeDiscardStringContext inputs.self.homeConfigurations.desktop.activationPackage.drvPath;
           in
           pkgs.runCommand "eval-home-desktop" { } ''
+            echo ${drvPath} > $out
+          '';
+
+        eval-home-generic =
+          let
+            drvPath = builtins.unsafeDiscardStringContext inputs.self.homeConfigurations.generic.activationPackage.drvPath;
+          in
+          pkgs.runCommand "eval-home-generic" { } ''
             echo ${drvPath} > $out
           '';
 

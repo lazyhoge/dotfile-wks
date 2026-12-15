@@ -1,7 +1,14 @@
-{ lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
-# fcitx5 の設定の正本は NixOS 側 (modules/nixos/desktop/fcitx5.nix) で、
-# /etc/xdg/fcitx5/ に書き出される。ただし fcitx5 は ~/.config/fcitx5/ に同名の
+# fcitx5 の設定の正本は modules/shared/fcitx5-settings.nix で、宣言は NixOS 側
+# (lh.desktop.fcitx5。/etc/xdg/fcitx5/) か home-manager 側 (lh.fcitx5。プロファイルの
+# etc/xdg/fcitx5/ を XDG_CONFIG_DIRS で渡す) に書き出される。どちらかは lh.fcitx5.declaredDir が示す。
+# ただし fcitx5 は ~/.config/fcitx5/ に同名の
 # ファイルがあるとそちらだけを読み、profile は毎回そこへ書き戻す。
 # なので switch のたびに両者の中身を照合し、ずれていたら差分を出して知らせる。
 # ずれるのは、GUI (fcitx5-configtool) や DBus で設定を変えたとき。
@@ -23,12 +30,12 @@ let
       gawk
     ];
     text = ''
-      declared=/etc/xdg/fcitx5
+      declared=${config.lh.fcitx5.declaredDir}
       user="''${XDG_CONFIG_HOME:-$HOME/.config}/fcitx5"
       # 宣言の側が無い・空なら、照合できないまま成功にせず知らせる
       # (NixOS 側の宣言が外れても、~/.config 側だけで fcitx5 は動き続けるので気づけない)。
       if [ -z "$(find -L "$declared" -type f -print -quit 2>/dev/null)" ]; then
-        echo "fcitx5 の宣言が見つからない: $declared が無いか空 (modules/nixos/desktop/fcitx5.nix が効いているか確かめる)" >&2
+        echo "fcitx5 の宣言が見つからない: $declared が無いか空 (lh.desktop.fcitx5 か lh.fcitx5 のどちらかが効いているか確かめる)" >&2
         exit 1
       fi
 
@@ -58,7 +65,7 @@ let
       done < <(find -L "$declared" -type f -printf '%P\n' | LC_ALL=C sort)
 
       if [ "$drift" -ne 0 ]; then
-        echo "宣言を直す: modules/nixos/desktop/fcitx5.nix / 宣言に戻す: ずれたファイルを消して再ログイン" >&2
+        echo "宣言を直す: modules/shared/fcitx5-settings.nix / 宣言に戻す: ずれたファイルを消して再ログイン" >&2
         exit 1
       fi
     '';

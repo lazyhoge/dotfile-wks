@@ -2,7 +2,9 @@
 # この repo の作者の機械の例。部品 (flake.nix の nixosModules.default) を使っている。
 
 {
+  config,
   inputs,
+  lib,
   pkgs,
   username,
   hostname,
@@ -29,7 +31,8 @@
 
     desktop = {
       audio.enable = true;
-      fcitx5.enable = true;
+      # fcitx5 は home-manager 側 (home/default.nix の lh.fcitx5) に試しに移した。戻すときは README の「fcitx5 を NixOS 側へ戻す」
+      fcitx5.enable = false;
       fonts.enable = true;
       gnome.enable = true;
       hyprland.enable = true;
@@ -37,6 +40,11 @@
 
     apps.wireshark.enable = true;
   };
+
+  # GNOME は i18n.inputMethod を ibus で mkDefault 有効にし、GTK_IM_MODULE=ibus などを全セッションに出す。
+  # NixOS 側の fcitx5 が有効なときはそれが上書きしていたが、home-manager 側へ移すと ibus が残り、
+  # Hyprland の fcitx5 と食い違うので、NixOS 側の fcitx5 が無効のあいだは切る。
+  i18n.inputMethod.enable = lib.mkIf (!config.lh.desktop.fcitx5.enable) false;
 
   # ログイン画面で最初に選ばれているセッション (GDM は利用者が最後に選んだものを覚えるので、
   # 一度 GNOME を選ぶと次からは GNOME になる)。

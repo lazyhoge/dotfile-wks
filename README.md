@@ -132,6 +132,9 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 | `homeModules.wezterm` | WezTerm (日本語フォント) |
 | `homeModules.hyprland` | Hyprland のデスクトップ一式 (waybar・rofi・mako・cliphist・udiskie・カーソル・テーマ・portal・fcitx5 の宣言との照合) |
 | `homeModules.browser` | Vivaldi (Wayland ネイティブ・fcitx5 で日本語入力。unfree) |
+| `homeModules.base` | `lh.base` (`nixos` か `generic`)。`generic` (Ubuntu など NixOS 以外) では `targets.genericLinux` と GPU の設定を有効にし、どちらでも、`lh.base` と実際の OS が食い違うと activation で止める |
+| `homeModules.fonts` | フォント (Noto CJK + UDEV Gothic) と既定のフォント。一覧は NixOS の `lh.desktop.fonts` と共通 (`modules/shared/fonts.nix`) |
+| `homeModules.fcitx5` | `lh.fcitx5.enable`。fcitx5 + mozc を home-manager 側に置く。NixOS の `lh.desktop.fcitx5` とはどちらか一方だけ有効にする |
 | `homeModules.dev` | shell・git・ssh・develop・wezterm をまとめたもの (デスクトップには依存しない。hyprland・browser は含まない) |
 
 ### Hyprland
@@ -227,7 +230,7 @@ MOK に登録する鍵は、lanzaboote の `pkiBundle` の db 鍵 (`/var/lib/sbc
 ## 構造
 
 ```
-flake.nix                                  nixosModules / homeModules (部品) / nixosConfigurations.{<hostname>,example} / homeConfigurations.{desktop,example} / checks
+flake.nix                                  nixosModules / homeModules (部品) / nixosConfigurations.{<hostname>,example} / homeConfigurations.{desktop,generic,example} / apps.switch / checks
 hosts/workstation/                         機械の設定 (lh.* の有効化・ユーザ)。ホスト名は flake.nix の hostname
   hardware-configuration.nix               仮のもの (下の手順で機械のものに差し替える)
 modules/nixos/
@@ -235,7 +238,8 @@ modules/nixos/
   hardware/secure-boot-shim.nix            lh.hardware.secureBootShim (shim + MOK + lanzaboote)
   desktop/                                 lh.desktop.{audio,fcitx5,fonts,gnome,hyprland}.enable
   apps/                                    lh.apps.wireshark.enable
-modules/home/                              部品 homeModules の実体 (shell・git・ssh・develop・wezterm・browser・hyprland/)
+modules/home/                              部品 homeModules の実体 (shell・git・ssh・develop・wezterm・browser・base・fonts・fcitx5・hyprland/)
+modules/shared/                            NixOS と home-manager が同じ値を読む定義 (fonts.nix・fcitx5-settings.nix)
 home/                                      単独の home-manager の入口 (git の名前とメール・署名の鍵)。ユーザ名は flake.nix の username
 .github/workflows/check.yml                CI (nix flake check と gitleaks)
 ```
@@ -289,11 +293,8 @@ cp /etc/nixos/hardware-configuration.nix ~/.dotfile/hosts/workstation/hardware-c
 # 3. NixOS を当てる (flakes がまだ有効でなければ NIX_CONFIG="experimental-features = nix-command flakes" を付ける)
 nixos-rebuild switch --flake ~/.dotfile#<hostname> --sudo   # <hostname> は flake.nix の hostname の値
 
-# 4. 初回の home-manager
-nix run home-manager/release-26.05 -- switch --flake ~/.dotfile#desktop
-
-# 5. 以後の home-manager
-home-manager switch --flake ~/.dotfile#desktop
+# 4. home-manager (初回も以後も、これ1つ。NixOS なら desktop、それ以外なら generic を自動で選ぶ)
+cd ~/.dotfile && nix run .#switch
 ```
 
 git の名前とメールは `home/default.nix` にあります (メールは仮の値)。
@@ -302,6 +303,94 @@ git の名前とメールは `home/default.nix` にあります (メールは仮
 ### 更新
 
 `nix flake update` を実行し、`flake.lock` の差分を commit します (tarball の配布はしません)。
+
+### 入口の選び方 (`nix run .#switch`)
+
+`nix run .#switch` は `/etc/NIXOS` があれば `.#desktop` (`lh.base = "nixos"`)、無ければ `.#generic` (`lh.base = "generic"`) を選び、
+この flake が lock した home-manager で `home-manager switch --flake <この flake>#<選んだ名前>` を打ちます。追加の引数はそのまま渡します
+(例: `nix run .#switch -- -b backup`)。`nix run ~/.dotfile#switch` でも動きます。
+
+- `LH_BASE=nixos|generic` で判定を上書きできます。`LH_FLAKE=<path>` で当てる flake を手元のディレクトリに替えられます
+- 名前を手で選び違えても (generic なのに NixOS、など)、activation が「違う」と分かる文言で止めます
+
+### fcitx5 と フォントの置き場 (試し)
+
+- フォントは NixOS (`lh.desktop.fonts`。GDM など、ユーザの外で描くものに要る) と home-manager (`homeModules.fonts`) の両方に入れます。
+  一覧は `modules/shared/fonts.nix` の1か所で、同じ package なので store では重なりません
+- fcitx5 は home-manager (`lh.fcitx5.enable`) に試しに移してあります。`profile` の宣言はプロファイルの `etc/xdg/fcitx5` に置き、
+  起動のとき `XDG_CONFIG_DIRS` で渡します (NixOS の `/etc/xdg/fcitx5` と同じ形)。home-manager の `i18n.inputMethod.fcitx5.settings` は使いません。
+  `~/.config/fcitx5` ごと読み取り専用の symlink になり、fcitx5 が毎回書き戻す `profile` が全部失敗するためです
+- 起動は Hyprland の `exec-once` のまま (`lh-fcitx5` が `XDG_CONFIG_DIRS` を足して fcitx5 を起動)。home-manager の `fcitx5-daemon` ユニットは自動起動しません
+- switch のたびに、宣言と `~/.config/fcitx5` の中身を照合し、ずれていたら警告します
+
+**fcitx5 を NixOS 側へ戻す**: 次の2つを反対にして、NixOS と home-manager を当て直します。
+
+```nix
+# hosts/workstation/default.nix
+lh.desktop.fcitx5.enable = true;   # false から
+# home/default.nix
+lh.fcitx5.enable = false;          # true から
+```
+
+(NixOS 側の `i18n.inputMethod.enable = false` の上書きは、`lh.desktop.fcitx5.enable` に連動して外れます。)
+
+## NixOS 以外 (Ubuntu) で使う
+
+home-manager の設定は同じものを使え、土台の OS に合わせて自動で切り替わります (`lh.base = "generic"`)。
+
+1. **Nix を入れる** (公式のインストーラ、multi-user):
+
+   ```sh
+   sh <(curl -L https://nixos.org/nix/install) --daemon
+   ```
+
+2. **flakes を有効にする** (`~/.config/nix/nix.conf`):
+
+   ```
+   experimental-features = nix-command flakes
+   ```
+
+3. **clone して名前を変える。** 「使い方」の 1・1-b と同じ (`flake.nix` の `username`、`home/default.nix` の git の名前とメール)。
+   NixOS 用の `hostname`・`hosts/` は使わない
+4. **当てる:**
+
+   ```sh
+   cd ~/.dotfile && nix run .#switch
+   ```
+
+   既存の `~/.config` のファイルと衝突したら `nix run .#switch -- -b backup` で退避します
+5. **GPU の初回設定** (sudo で1回)。switch の最後に home-manager が `non-nixos-gpu-setup` を使う指示を出すので、そのとおりに打つ
+   (GPU の driver が変わったときも、同じ指示が出る)
+6. **zsh をログインシェルにする:**
+
+   ```sh
+   command -v zsh   # home-manager の zsh のパス (~/.nix-profile/bin/zsh か ~/.local/state/nix/profiles/profile/bin/zsh)
+   echo "<そのパス>" | sudo tee -a /etc/shells
+   chsh -s <そのパス>
+   ```
+
+7. **Hyprland をログイン画面に出す。** `/usr/share/wayland-sessions/hyprland.desktop` を作る
+   (Exec は home-manager の profile の `start-hyprland`。パスは `command -v start-hyprland` で確かめる):
+
+   ```ini
+   [Desktop Entry]
+   Name=Hyprland
+   Comment=home-manager の Hyprland
+   Exec=/home/<username>/.nix-profile/bin/start-hyprland
+   Type=Application
+   ```
+
+8. **Ubuntu の ibus と fcitx5 が両方動かないようにする。** `im-config -n fcitx5` を打つ (または「言語サポート」の
+   キーボード入力メソッドを `fcitx5` か `none` にする)。`~/.xinputrc` の `run_im` が ibus のままだと、`GTK_IM_MODULE` などが ibus を指す。
+   GNOME のセッションでは gnome-shell が ibus を使うので、Hyprland のセッションだけ fcitx5 にしたいなら、GNOME 側は触らない。
+   fcitx5 の起動は Hyprland の `exec-once` (`lh-fcitx5`)
+
+### 持っていけないもの
+
+- **Secure Boot (shim・MOK・lanzaboote):** NixOS の boot の仕組みなので、Ubuntu では要らない (Ubuntu 自身の shim を使う)
+- **ログイン画面 (GDM の設定):** Ubuntu のログイン画面に任せる。Hyprland の項目だけ上の手順で足す
+- **wireshark の権限:** NixOS の `lh.apps.wireshark` (setcap ラッパと wireshark グループ) は持っていけない。Ubuntu では `apt install wireshark` で
+  `dumpcap` の権限を付けるか、`sudo dpkg-reconfigure wireshark-common` で一般ユーザに許可する
 
 ## 注意
 

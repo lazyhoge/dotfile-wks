@@ -16,6 +16,7 @@
     ./udiskie.nix
     ./mako.nix
     ./cliphist.nix
+    ../fcitx5.nix
     ./fcitx5.nix
     ./config.nix
   ];
