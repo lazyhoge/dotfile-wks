@@ -3,7 +3,7 @@
 {
   home = {
     sessionVariables = {
-      BROWSER = "firefox";
+      BROWSER = "vivaldi";
       TERMINAL = "kitty";
 
       CLUTTER_BACKEND = "wayland";

@@ -171,7 +171,7 @@
 
       bind = $mainMod, G, fullscreen,
       bind = $mainMod, Q, exec, kitty
-      bind = $mainMod, B, exec, firefox
+      bind = $mainMod, B, exec, vivaldi
       bind = $mainMod, C, killactive,
       # killactive はクライアントに閉じてほしいと頼むだけ (Wayland は
       # xdg_toplevel close、X11 は WM_DELETE_WINDOW) なので、

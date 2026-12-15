@@ -127,7 +127,7 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 | `homeModules.develop` | VS Code と拡張・direnv (nix-direnv)・glab (GitLab の CLI) |
 | `homeModules.wezterm` | WezTerm (日本語フォント) |
 | `homeModules.hyprland` | Hyprland のデスクトップ一式 (waybar・rofi・mako・cliphist・udiskie・カーソル・テーマ・portal・fcitx5 の宣言との照合) |
-| `homeModules.browser` | Firefox |
+| `homeModules.browser` | Vivaldi (Wayland ネイティブ・fcitx5 で日本語入力。unfree) |
 | `homeModules.dev` | shell・git・develop・wezterm をまとめたもの (デスクトップには依存しない。hyprland・browser は含まない) |
 
 ### Hyprland
@@ -141,7 +141,7 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 | --- | --- |
 | `Super+R` | ランチャ (rofi) |
 | `Super+Q` | 端末 (kitty) |
-| `Super+B` | Firefox |
+| `Super+B` | Vivaldi |
 | `Super+C` / `Super+Shift+C` | ウィンドウを閉じる / 強制終了 |
 | `Super+V` | クリップボードの履歴 |
 | `Super+Tab` | ワークスペース一覧 (hyprspace) |
