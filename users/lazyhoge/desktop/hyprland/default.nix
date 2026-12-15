@@ -20,6 +20,11 @@
     ./config.nix
   ];
 
+  # Hyprland 本体・portal (xdg-desktop-portal-hyprland) は home-manager が入れる。
+  # package・portalPackage は既定 (nixpkgs の hyprland) のまま上書きしない。NixOS 側の
+  # ログイン画面のセッションも同じ pkgs.hyprland を指し、一致は flake の checks
+  # (hyprland-same-package) が確かめる。上書きすると、起動する Hyprland と portal・プラグインの
+  # 版が食い違いうる。xdg.portal.enable もここで立つ (portal.nix は gtk を足すだけ)。
   wayland.windowManager.hyprland = {
     enable = true;
     systemd.enable = true;

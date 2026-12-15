@@ -90,12 +90,14 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 | 部品 | 中身 |
 | --- | --- |
 | `nixosModules.secure-boot-shim` | `lh.hardware.secureBootShim` と、この flake の input の lanzaboote のモジュール |
-| `nixosModules.desktop` | `lh.desktop.{audio,fcitx5,fonts,gnome,hyprland}` (GNOME・Hyprland・fcitx5 + mozc・フォント・PipeWire) |
+| `nixosModules.desktop` | `lh.desktop.{audio,fcitx5,fonts,gnome,hyprland}` (GNOME・Hyprland のログイン画面の項目・fcitx5 + mozc・フォント・PipeWire) |
+| `nixosModules.apps` | `lh.apps.wireshark` (Wireshark とパケットを取る権限) |
 | `nixosModules.core` | locale (日本語)・タイムゾーン (Asia/Tokyo)・gc・NetworkManager・flakes の有効化 |
-| `nixosModules.default` | 上の3つをまとめたもの |
+| `nixosModules.default` | 上の4つをまとめたもの |
 
 - `core` の値は flakes の有効化と `trusted-users` (リスト型で、利用者の値に足し合わさる) を除いて `lib.mkDefault` です。利用者の設定で上書きできます
 - `desktop` は import しただけでは何も有効になりません。`lh.desktop.*.enable` で選びます
+- `apps` も同じで、`lh.apps.*.enable` で選びます。`lh.apps.wireshark` は wireshark グループを作るだけなので、使うユーザを `users.users.<name>.extraGroups = [ "wireshark" ]` に入れてください
 
 オプション:
 
@@ -109,7 +111,8 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 | `lh.desktop.fcitx5.enable` | `false` | fcitx5 + mozc |
 | `lh.desktop.fonts.enable` | `false` | Noto CJK + UDEV Gothic |
 | `lh.desktop.gnome.enable` | `false` | GNOME + GDM |
-| `lh.desktop.hyprland.enable` | `false` | Hyprland (nixpkgs 版)。GNOME と併存でき、GDM のセッション選択で切り替える |
+| `lh.desktop.hyprland.enable` | `false` | ログイン画面のセッション一覧に Hyprland (nixpkgs 版) を載せる。中身は home-manager 側。GNOME と併存でき、GDM のセッション選択で切り替える |
+| `lh.apps.wireshark.enable` | `false` | Wireshark (GUI) と、パケットを取る権限 (dumpcap の setcap ラッパと wireshark グループ) |
 
 ### secure-boot-shim の前提
 
@@ -123,17 +126,24 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 | 部品 | 中身 |
 | --- | --- |
 | `homeModules.shell` | zsh (補完・色付け・履歴検索)・fzf・eza・starship |
-| `homeModules.git` | `programs.git` の共通の設定。**名前とメールは含まない** (利用者が `programs.git.settings.user` で設定) |
-| `homeModules.develop` | VS Code と拡張・direnv (nix-direnv)・glab (GitLab の CLI) |
+| `homeModules.git` | `programs.git` の共通の設定。**名前とメールは含まない** (利用者が `programs.git.settings.user` で設定)。`lh.git.signingKey` に公開鍵のパスを入れると SSH 署名を有効にする (既定は署名しない) |
+| `homeModules.ssh` | `programs.ssh` の共通の設定 (`AddKeysToAgent`・github.com のみ)。agent は GNOME の gcr-ssh-agent を使い、`SSH_AUTH_SOCK` を zsh にも届ける |
+| `homeModules.develop` | VS Code と拡張 (direnv を含む)・direnv (nix-direnv)・glab・drawio・remmina・端末の道具 (ripgrep・fd・bat・jq・btop・gh・zoxide)・neovim (`EDITOR`・`vi`・`vim`)。wireshark は NixOS 側 (`lh.apps.wireshark`) |
 | `homeModules.wezterm` | WezTerm (日本語フォント) |
 | `homeModules.hyprland` | Hyprland のデスクトップ一式 (waybar・rofi・mako・cliphist・udiskie・カーソル・テーマ・portal・fcitx5 の宣言との照合) |
 | `homeModules.browser` | Vivaldi (Wayland ネイティブ・fcitx5 で日本語入力。unfree) |
-| `homeModules.dev` | shell・git・develop・wezterm をまとめたもの (デスクトップには依存しない。hyprland・browser は含まない) |
+| `homeModules.dev` | shell・git・ssh・develop・wezterm をまとめたもの (デスクトップには依存しない。hyprland・browser は含まない) |
 
 ### Hyprland
 
-`lh.desktop.hyprland.enable = true` (NixOS) と `homeModules.hyprland` (home-manager) で入ります。GNOME は残るので、
-ログイン画面 (GDM) の歯車でセッションを `Hyprland` に切り替えてください。
+`lh.desktop.hyprland.enable = true` (NixOS) と `homeModules.hyprland` (home-manager) で入ります。
+
+- **NixOS は「この機械で Hyprland にログインできる」ことだけ**を持ちます (`services.displayManager.sessionPackages` と、GNOME が無くても要る `hardware.graphics`・polkit・XWayland・dconf)。`programs.hyprland` は使いません
+- **デスクトップの中身は home-manager** が持ちます。Hyprland 本体の設定・portal (`xdg-desktop-portal-hyprland` と `-gtk`)・waybar などです。portal は home-manager の `xdg.portal` が `~/.nix-profile` に置き、`NIX_XDG_DESKTOP_PORTAL_DIR` (systemd のユーザの環境) で指します
+- 両方とも同じ nixpkgs の `hyprland` を使います。食い違わないことは `nix flake check` の `hyprland-same-package` が確かめます
+- `NIXOS_OZONE_WL=1` は Hyprland の `env` で渡します (GNOME のセッションには効かせないため)
+
+GNOME は残るので、ログイン画面 (GDM) の歯車でセッションを `Hyprland` に切り替えてください。
 
 主なキー (`$mainMod` は Super):
 
@@ -150,10 +160,31 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 
 画面の解像度や配置は `nwg-displays` で設定します (`~/.config/hypr/monitors.conf` に書き出され、Nix の管理外で残ります)。
 
-### direnv・glab
+### ssh と git の署名
+
+`homeModules.ssh` は github.com だけを書いた ssh の設定で、私的なホストは含みません。
+agent は NixOS の `services.gnome.gcr-ssh-agent` (GNOME と一緒に有効になる。無い構成では自分で有効にする) を使い、
+`programs.ssh.startAgent` は有効にしません (同時には有効にできません)。
+
+`homeModules.git` の `lh.git.signingKey` に公開鍵のパスを入れると、コミットに SSH 署名を付けます (wks-01 は `~/.ssh/id_ed25519.pub`)。
+鍵はリポジトリに置かず、**機械で最初に作ります**。
+
+```sh
+ssh-keygen -t ed25519 -C <この機械の名前>
+# 公開鍵 (~/.ssh/id_ed25519.pub) を GitHub / GitLab に登録する
+# (認証用の鍵と、署名用の鍵 (Signing Key) の両方に登録する)
+home-manager switch --flake ~/.dotfile#desktop   # allowed_signers が鍵から作られる
+```
+
+- 鍵が無いうちは、`lh.git.signingKey` を入れていると **commit が署名で落ちます** (`No such file` など)。
+  回避は、鍵を作るまで `git -c commit.gpgsign=false commit ...` で打つか、`users/lazyhoge/default.nix` の `lh.git.signingKey` を消す (署名しない) ことです
+- `allowed_signers` (`~/.config/git/allowed_signers`) は home-manager の適用時に公開鍵から作ります。鍵を作る前に適用した場合は、作ったあとにもう一度適用してください
+
+### direnv・glab・端末の道具
 
 `homeModules.develop` は direnv (nix-direnv 付き。zsh への組み込みは home-manager の既定) と glab (GitLab の CLI) を入れます。
 `.envrc` に `use flake` と書いて `direnv allow` します。
+VS Code には direnv の拡張 (`mkhl.direnv`) も入ります。端末の道具として ripgrep・fd・bat・jq・btop・gh・zoxide (zsh に組み込み)・neovim (`EDITOR`、`vi`・`vim` の別名) も入ります。drawio と remmina も入り、Wireshark は NixOS の `lh.apps.wireshark` で入れます。
 
 ### 試験
 
@@ -203,6 +234,7 @@ modules/nixos/
   core/                                    全ホスト共通の土台 (locale・nix・NetworkManager)。nixosModules.core
   hardware/secure-boot-shim.nix            lh.hardware.secureBootShim (shim + MOK + lanzaboote)
   desktop/                                 lh.desktop.{audio,fcitx5,fonts,gnome,hyprland}.enable
+  apps/                                    lh.apps.wireshark.enable
 users/lazyhoge/                          単独の home-manager (lazyhoge の名前とメール) と、部品 homeModules の実体 (programs/ と desktop/hyprland/)
 .github/workflows/check.yml                CI (nix flake check と gitleaks)
 ```

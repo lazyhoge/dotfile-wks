@@ -1,6 +1,11 @@
 # lazyhoge's home configuration (部品 homeModules.dev を使う例)
 
-{ inputs, username, ... }:
+{
+  config,
+  inputs,
+  username,
+  ...
+}:
 {
   imports = [
     inputs.self.homeModules.dev
@@ -20,6 +25,10 @@
     name = "lazyhoge";
     email = "lazyhoge@users.noreply.github.com";
   };
+
+  # git の署名鍵 (この機械で `ssh-keygen -t ed25519` して作る。README の「ssh と git の署名」)。
+  # 鍵が無い間はコミットが署名で落ちる。
+  lh.git.signingKey = "${config.home.homeDirectory}/.ssh/id_ed25519.pub";
 
   # home-managerで管理する設定
   programs.home-manager.enable = true; # home-manager自身でhome-managerを有効化

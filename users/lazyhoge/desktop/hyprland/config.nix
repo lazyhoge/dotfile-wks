@@ -55,6 +55,19 @@
       env = HYPRCURSOR_THEME,Nordzy-hyprcursors
       env = HYPRCURSOR_SIZE,24
 
+      # Electron / Chromium 系を Wayland ネイティブで起動させる。
+      # nixpkgs のラッパはこの変数を見て
+      # --ozone-platform=wayland --enable-wayland-ime=true を付ける。
+      # 既定のまま XWayland に落ちると、fcitx5 への入力経路が GTK_IM_MODULE 頼みになる。
+      # 一方 fcitx5.nix の waylandFrontend = true は GTK_IM_MODULE / QT_IM_MODULE を
+      # 意図的に設定しない (Wayland ネイティブのアプリに text-input プロトコルを
+      # 使わせるため) ので、discord や slack で IME に切り替えられなくなる。
+      # home.sessionVariables ではなく Hyprland の env に置くのは、前者が全セッション
+      # (GNOME も) に効くため。GNOME の Electron アプリは GNOME 側の既定に任せる。
+      # ただし Hyprland から起動しない経路 (systemd ユーザユニットや D-Bus 起動のアプリ)
+      # には届かない。
+      env = NIXOS_OZONE_WL,1
+
       # Autostart
       # 通知デーモンは mako（mako.nix）。D-Bus で起動されるので exec-once は要らない
       # fcitx5 は unit にせず exec-once で起動する。unit だと switch で再起動され

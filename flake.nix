@@ -35,6 +35,7 @@
           ];
         };
         desktop = ./modules/nixos/desktop;
+        apps = ./modules/nixos/apps;
         core = ./modules/nixos/core;
         # 基盤から上位へ。core を先頭に置くことで、リスト型オプションで core の値が先頭に来る。
         default = {
@@ -42,6 +43,7 @@
             inputs.self.nixosModules.core
             inputs.self.nixosModules.secure-boot-shim
             inputs.self.nixosModules.desktop
+            inputs.self.nixosModules.apps
           ];
         };
       };
@@ -49,6 +51,7 @@
       homeModules = {
         shell = ./users/lazyhoge/programs/shell.nix;
         git = ./users/lazyhoge/programs/git.nix;
+        ssh = ./users/lazyhoge/programs/ssh.nix;
         develop = ./users/lazyhoge/programs/develop.nix;
         wezterm = ./users/lazyhoge/programs/wezterm.nix;
         browser = ./users/lazyhoge/programs/browser.nix;
@@ -57,6 +60,7 @@
           imports = [
             inputs.self.homeModules.shell
             inputs.self.homeModules.git
+            inputs.self.homeModules.ssh
             inputs.self.homeModules.develop
             inputs.self.homeModules.wezterm
           ];
@@ -92,6 +96,7 @@
                 gnome.enable = true;
                 hyprland.enable = true;
               };
+              apps.wireshark.enable = true;
             };
 
             users.users.example-user.isNormalUser = true;
@@ -179,6 +184,28 @@
           pkgs.runCommand "eval-home-desktop" { } ''
             echo ${drvPath} > $out
           '';
+
+        # ログイン画面から起動される Hyprland (NixOS の sessionPackages) と、
+        # home-manager が設定・portal を結び付ける Hyprland (finalPackage) が同じ実体であること。
+        # 食い違うと、起動するバイナリと portal・プラグインの版が合わなくなる。
+        # 評価時に比べ、違えば評価が落ちる。
+        hyprland-same-package =
+          let
+            lib = inputs.nixpkgs.lib;
+            sessionHyprland =
+              lib.findFirst (p: (p.pname or "") == "hyprland")
+                (throw "wks-01 の displayManager.sessionPackages に hyprland が無い")
+                inputs.self.nixosConfigurations.wks-01.config.services.displayManager.sessionPackages;
+            homeHyprland =
+              inputs.self.homeConfigurations.desktop.config.wayland.windowManager.hyprland.finalPackage;
+            same = sessionHyprland.outPath == homeHyprland.outPath;
+          in
+          if same then
+            pkgs.runCommand "hyprland-same-package" { } ''
+              echo ${builtins.unsafeDiscardStringContext sessionHyprland.outPath} > $out
+            ''
+          else
+            throw "Hyprland が食い違う: NixOS のセッション = ${sessionHyprland.outPath}, home-manager = ${homeHyprland.outPath}";
 
         # repo の中身を走査して、秘密情報らしい文字列が無いことを確かめる。
         gitleaks = pkgs.runCommand "gitleaks" { nativeBuildInputs = [ pkgs.gitleaks ]; } ''

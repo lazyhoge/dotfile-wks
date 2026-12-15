@@ -33,6 +33,8 @@
       gnome.enable = true;
       hyprland.enable = true;
     };
+
+    apps.wireshark.enable = true;
   };
 
   networking.hostName = "wks-01";
@@ -49,6 +51,7 @@
     extraGroups = [
       "wheel"
       "networkmanager"
+      "wireshark" # パケットを取る権限 (lh.apps.wireshark)
     ];
     shell = pkgs.zsh;
   };
