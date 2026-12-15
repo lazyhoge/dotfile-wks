@@ -19,3 +19,33 @@ jobs:
         run: nix flake check
       - name: gitleaks (全履歴)
         run: nix run nixpkgs#gitleaks -- git --redact --no-banner
+      - name: ひな形から機械ごとの flake を作り、Ubuntu の上に実際に当てる
+        run: |
+          set -euo pipefail
+          # systemd のユーザセッションが無い runner でも、home-manager が止まらないための指定
+          export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/xdg-runtime-$USER}"
+          mkdir -p -m 700 "$XDG_RUNTIME_DIR"
+
+          # templates.machine から作り、値を runner の実ユーザに埋める (git に入れない path の flake のまま使う)
+          dir="$(mktemp -d)/machine"
+          mkdir -p "$dir"
+          cd "$dir"
+          nix flake init -t "path:$GITHUB_WORKSPACE#machine"
+          sed -i \
+            -e "s/username = \"CHANGE-ME\"/username = \"$USER\"/" \
+            -e 's/hostname = "CHANGE-ME"/hostname = "ci-box"/' \
+            -e 's/name = "CHANGE-ME"/name = "CI"/' \
+            -e 's/email = "CHANGE-ME"/email = "ci@example.invalid"/' \
+            flake.nix
+          if grep -q CHANGE-ME flake.nix; then echo "CHANGE-ME が残っている" >&2; exit 1; fi
+
+          # base は checkout した木にする (lock に残るので、switch が評価し直しても同じ base になる)
+          nix flake lock --override-input base "path:$GITHUB_WORKSPACE"
+
+          # generic が自動で選ばれ、activation が最後まで通る。既存の dotfile は -b で退避する
+          nix run .#switch -- -b backup 2>&1 | tee switch.log
+          grep -q '土台 = generic' switch.log
+
+          # 当たった結果を確かめる
+          test "$(git config --global user.name)" = "CI"
+          test -e "$HOME/.local/state/nix/profiles/home-manager"

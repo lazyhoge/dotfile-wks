@@ -1,5 +1,6 @@
-# 開発用ワークステーションの NixOS (Secure Boot 有効のまま動かす)。ホスト名・ユーザ名は flake.nix の先頭で決める
-# この repo の作者の機械の例。部品 (flake.nix の nixosModules.default) を使っている。
+# 「標準の機械」の NixOS (Secure Boot 有効のまま動かす)。lib.mkMachine (lib/default.nix) が組む。
+# ホスト名・ユーザ名・hardware は mkMachine の引数で受ける (hardware は mkMachine が modules の先頭に足す)。
+# 部品 (flake.nix の nixosModules.default) を使っている。
 
 {
   config,
@@ -12,7 +13,6 @@
 }:
 {
   imports = [
-    ./hardware-configuration.nix
     inputs.self.nixosModules.default
   ];
 
@@ -50,7 +50,7 @@
   # 一度 GNOME を選ぶと次からは GNOME になる)。
   services.displayManager.defaultSession = "hyprland";
 
-  # hostname は flake.nix の specialArgs から受け取る
+  # hostname は mkMachine の specialArgs から受け取る
   networking.hostName = hostname;
 
   # ESP は /boot/efi に載せる (hardware-configuration.nix の fileSystems と揃える)
@@ -59,7 +59,7 @@
   # home-manager 側の zsh の設定に要る
   programs.zsh.enable = true;
 
-  # username は flake.nix の specialArgs から受け取る
+  # username は mkMachine の specialArgs から受け取る
   users.users.${username} = {
     isNormalUser = true;
     extraGroups = [

@@ -1,9 +1,10 @@
-# lazyhoge's home configuration (部品 homeModules.dev を使う例)
+# 「標準の機械」の home-manager (部品 homeModules.dev などを使う)。lib.mkMachine (lib/default.nix) が組む
 
 {
   config,
   inputs,
   username,
+  git,
   ...
 }:
 {
@@ -16,7 +17,7 @@
     inputs.self.homeModules.fcitx5
   ];
 
-  # username は flake.nix の extraSpecialArgs から受け取る
+  # username は mkMachine の extraSpecialArgs から受け取る
   home = {
     inherit username;
     homeDirectory = "/home/${username}";
@@ -26,10 +27,9 @@
   # fcitx5 は home-manager 側に置く (試し)。NixOS 側 lh.desktop.fcitx5 とはどちらか一方だけ有効にする。
   lh.fcitx5.enable = true;
 
-  # git の名前とメールはここで決める (部品の git.nix には入れない)。メールは仮の値。本人が決めたら直す。
+  # git の名前とメールは mkMachine の引数 git から受ける (部品の git.nix には入れない)
   programs.git.settings.user = {
-    name = "lazyhoge";
-    email = "lazyhoge@users.noreply.github.com";
+    inherit (git) name email;
   };
 
   # git の署名鍵 (この機械で `ssh-keygen -t ed25519` して作る。README の「ssh と git の署名」)。

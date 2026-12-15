@@ -16,58 +16,102 @@
   outputs =
     inputs:
     let
-      # 各モジュールへは specialArgs / extraSpecialArgs 経由で渡す。
-      # ユーザ名・ホスト名・アーキテクチャの直書きはここ 1 箇所だけにする。
-      # 自分の機械で使うときは、この2行を自分の名前に書き換える
+      # この repo 自身の既定の名前 (評価の試験と見本のため)。自分の機械は、機械ごとの flake
+      # (templates.machine) で、これらの代わりに自分の値を lib.mkMachine へ渡す (README の「使い方」)。
+      # 移行が済むまでの間、この repo を clone して、この2行を書き換える従来の使い方も動く
       # (ホスト名は nixosConfigurations の名前にもなり、`nixos-rebuild --flake .#<ホスト名>` で選ぶ)。
       username = "lazyhoge";
       hostname = "wks-01";
       system = "x86_64-linux";
       pkgs = inputs.nixpkgs.legacyPackages.${system};
 
-      mkHome =
-        base:
-        inputs.home-manager.lib.homeManagerConfiguration {
-          pkgs = import inputs.nixpkgs {
-            inherit system;
-            config.allowUnfree = true;
-          };
-          extraSpecialArgs = {
-            inherit inputs username;
-          };
-          modules = [
-            ./home
-            { lh.base = base; }
-          ];
+      # 機械ごとの flake と同じ入口 (lib.mkMachine) で、この repo の標準の機械を組む。
+      # 名前・git の値・hardware は評価の試験と見本のための仮の値。
+      machine = inputs.self.lib.mkMachine {
+        self = inputs.self;
+        inherit username hostname system;
+        git = {
+          name = "lazyhoge";
+          email = "lazyhoge@users.noreply.github.com";
         };
+        hardware = ./hosts/workstation/hardware-configuration.nix;
+      };
 
-      # `nix run .#switch`: 土台の OS を判定して、合う home-manager の入口を当てる。
-      # 判定は /etc/NIXOS の有無 (NixOS が置く印)。LH_BASE=nixos|generic で上書きできる。
-      # flake の場所は、いま `nix run` している flake 自身 (inputs.self) を使う。
-      # `nix run ~/.dotfile#switch` でも repo の中の `nix run .#switch` でも、別の flake と取り違えず、
-      # 評価した中身と当てる中身が一致する (作業ツリーの未 commit の変更も含む)。
-      # 手元の可変なディレクトリを使いたいときは LH_FLAKE=<path> で上書きする。
-      # home-manager は、この flake が lock した版 (inputs.home-manager) を使う。
-      switch = pkgs.writeShellApplication {
-        name = "lh-switch";
-        runtimeInputs = [ inputs.home-manager.packages.${system}.home-manager ];
-        text = ''
-          base="''${LH_BASE:-}"
-          if [ -z "$base" ]; then
-            if [ -e "''${LH_NIXOS_MARKER:-/etc/NIXOS}" ]; then base=nixos; else base=generic; fi
-          fi
-          case "$base" in
-            nixos) name=nixos ;;
-            generic) name=generic ;;
-            *) echo "LH_BASE は nixos か generic: $base" >&2; exit 1 ;;
-          esac
-          flake="''${LH_FLAKE:-${inputs.self}}"
-          echo "lh-switch: 土台 = $base, 入口 = $flake#$name" >&2
-          exec home-manager switch --flake "$flake#$name" "$@"
-        '';
+      # 利用者の立場の試験。部品だけで組み、specialArgs を渡さない。実機では使わない。
+      exampleNixos = inputs.nixpkgs.lib.nixosSystem {
+        inherit system;
+        modules = [
+          inputs.self.nixosModules.default
+          {
+            networking.hostName = "example";
+            system.stateVersion = "26.05";
+
+            # ダミーの hardware (fileSystems と boot の最小限)
+            fileSystems."/" = {
+              device = "/dev/disk/by-label/nixos";
+              fsType = "ext4";
+            };
+            fileSystems."/boot/efi" = {
+              device = "/dev/disk/by-label/ESP";
+              fsType = "vfat";
+            };
+            boot.loader.efi.efiSysMountPoint = "/boot/efi";
+
+            lh = {
+              hardware.secureBootShim.enable = true;
+              desktop = {
+                audio.enable = true;
+                fcitx5.enable = true;
+                fonts.enable = true;
+                gnome.enable = true;
+                hyprland.enable = true;
+              };
+              apps.wireshark.enable = true;
+            };
+
+            users.users.example-user.isNormalUser = true;
+          }
+        ];
+      };
+
+      exampleHome = inputs.home-manager.lib.homeManagerConfiguration {
+        pkgs = import inputs.nixpkgs {
+          inherit system;
+          config.allowUnfree = true;
+        };
+        modules = [
+          inputs.self.homeModules.dev
+          inputs.self.homeModules.hyprland
+          inputs.self.homeModules.browser
+          inputs.self.homeModules.base
+          inputs.self.homeModules.fonts
+          {
+            home = {
+              username = "example-user";
+              homeDirectory = "/home/example-user";
+              stateVersion = "26.05";
+            };
+            lh.base = "generic";
+            programs.git.settings.user = {
+              name = "Example User";
+              email = "user@example.invalid";
+            };
+          }
+        ];
       };
     in
     {
+      # 機械ごとの flake が呼ぶ組み立ての関数 (lib/default.nix)
+      lib = import ./lib inputs;
+
+      templates = {
+        machine = {
+          path = ./templates/machine;
+          description = "機械ごとの flake (base を読み、名前・hardware・追加のモジュールだけを持つ)";
+        };
+        default = inputs.self.templates.machine;
+      };
+
       # ------------------------------------------------------------------
       # 部品 (他の人が import して使う)。利用者の specialArgs には頼らない。
       # ------------------------------------------------------------------
@@ -115,90 +159,17 @@
         };
       };
 
-      # 利用者の立場の試験。部品だけで組み、specialArgs を渡さない。実機では使わない。
-      nixosConfigurations.example = inputs.nixpkgs.lib.nixosSystem {
-        inherit system;
-        modules = [
-          inputs.self.nixosModules.default
-          {
-            networking.hostName = "example";
-            system.stateVersion = "26.05";
-
-            # ダミーの hardware (fileSystems と boot の最小限)
-            fileSystems."/" = {
-              device = "/dev/disk/by-label/nixos";
-              fsType = "ext4";
-            };
-            fileSystems."/boot/efi" = {
-              device = "/dev/disk/by-label/ESP";
-              fsType = "vfat";
-            };
-            boot.loader.efi.efiSysMountPoint = "/boot/efi";
-
-            lh = {
-              hardware.secureBootShim.enable = true;
-              desktop = {
-                audio.enable = true;
-                fcitx5.enable = true;
-                fonts.enable = true;
-                gnome.enable = true;
-                hyprland.enable = true;
-              };
-              apps.wireshark.enable = true;
-            };
-
-            users.users.example-user.isNormalUser = true;
-          }
-        ];
-      };
-
-      homeConfigurations.example = inputs.home-manager.lib.homeManagerConfiguration {
-        pkgs = import inputs.nixpkgs {
-          inherit system;
-          config.allowUnfree = true;
-        };
-        modules = [
-          inputs.self.homeModules.dev
-          inputs.self.homeModules.hyprland
-          inputs.self.homeModules.browser
-          {
-            home = {
-              username = "example-user";
-              homeDirectory = "/home/example-user";
-              stateVersion = "26.05";
-            };
-            programs.git.settings.user = {
-              name = "Example User";
-              email = "user@example.invalid";
-            };
-          }
-        ];
-      };
-
       # ------------------------------------------------------------------
-      # この repo の作者の機械 (hosts/workstation と home/)。名前は先頭の username・hostname (上の部品を使う)
+      # 標準の機械 (hosts/workstation と home/)。名前は先頭の username・hostname。
+      # nixosConfigurations.<hostname>・homeConfigurations.{nixos,generic}・apps.switch は lib.mkMachine が返す。
       # ------------------------------------------------------------------
-      nixosConfigurations.${hostname} = inputs.nixpkgs.lib.nixosSystem {
-        inherit system;
-        modules = [ ./hosts/workstation ];
-        specialArgs = {
-          inherit inputs username hostname;
-        };
+      nixosConfigurations = machine.nixosConfigurations // {
+        example = exampleNixos;
       };
-
-      # 単独の home-manager。NixOS の switch とは別に当てる。
-      # 中身の部品は同じで、違いは lh.base (土台の OS) だけ。
-      #   desktop: NixOS の上。 generic: Ubuntu など NixOS 以外の上。
-      # どちらを選ぶかは `nix run .#switch` が /etc/NIXOS で自動で決める。
-      homeConfigurations = {
-        nixos = mkHome "nixos";
-        generic = mkHome "generic";
+      homeConfigurations = machine.homeConfigurations // {
+        example = exampleHome;
       };
-
-      apps.${system}.switch = {
-        type = "app";
-        program = inputs.nixpkgs.lib.getExe switch;
-      };
+      apps = machine.apps;
 
       checks.${system} = {
         # toplevel の評価だけを確かめる (ビルドはしない)。
@@ -236,6 +207,39 @@
           pkgs.runCommand "eval-home-nixos" { } ''
             echo ${drvPath} > $out
           '';
+
+        # 機械ごとの flake と同じ呼び方 (templates.machine の中身を埋めた形) で、別の名前・値で評価できること。
+        # flake の中から別の flake は評価できないので、lib.mkMachine を直接、別の値で呼ぶ。
+        eval-machine-template =
+          let
+            m = inputs.self.lib.mkMachine {
+              self = inputs.self;
+              username = "alice";
+              hostname = "alice-box";
+              git = {
+                name = "Alice";
+                email = "alice@example.invalid";
+              };
+              hardware = ./hosts/workstation/hardware-configuration.nix;
+              nixosModules = [ { networking.domain = "example.invalid"; } ];
+              homeModules = [ { home.sessionVariables.LH_TEST = "1"; } ];
+            };
+            nixosDrv = builtins.unsafeDiscardStringContext m.nixosConfigurations.alice-box.config.system.build.toplevel.drvPath;
+            homeDrv = builtins.unsafeDiscardStringContext m.homeConfigurations.generic.activationPackage.drvPath;
+            # 値が alice 側のものに差し替わっていること
+            ok =
+              m.nixosConfigurations.alice-box.config.networking.hostName == "alice-box"
+              && m.nixosConfigurations.alice-box.config.users.users ? alice
+              && m.homeConfigurations.nixos.config.home.homeDirectory == "/home/alice"
+              && m.homeConfigurations.nixos.config.programs.git.settings.user.name == "Alice"
+              && m.homeConfigurations.nixos.config.home.sessionVariables.LH_TEST == "1";
+          in
+          if ok then
+            pkgs.runCommand "eval-machine-template" { } ''
+              echo   > $out
+            ''
+          else
+            throw "mkMachine に渡した値が反映されていない";
 
         eval-home-generic =
           let

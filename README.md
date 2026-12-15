@@ -1,7 +1,7 @@
 # dotfile-wks
 
-開発用の NixOS 機 (hosts/workstation と home/) の設定と、他の人が使える部品 (NixOS・home-manager のモジュール) です。
-部品の使い方は「部品として使う」を見てください。
+他の人が使える部品 (NixOS・home-manager のモジュール) と、それを使った「標準の機械」(hosts/workstation と home/) を出す、公開の土台です。
+自分の機械では、この repo を input で読む小さな flake を作って使います (「使い方」)。部品だけを使うなら「部品として使う」を見てください。
 
 **Secure Boot を有効にしたまま**、
 Ubuntu の shim と MOK (Machine Owner Key) を経由して [lanzaboote](https://github.com/nix-community/lanzaboote) を起動します。
@@ -169,18 +169,18 @@ GNOME は残るので、ログイン画面 (GDM) の歯車でセッションを 
 agent は NixOS の `services.gnome.gcr-ssh-agent` (GNOME と一緒に有効になる。無い構成では自分で有効にする) を使い、
 `programs.ssh.startAgent` は有効にしません (同時には有効にできません)。
 
-`homeModules.git` の `lh.git.signingKey` に公開鍵のパスを入れると、コミットに SSH 署名を付けます (home/ では `~/.ssh/id_ed25519.pub`)。
+`homeModules.git` の `lh.git.signingKey` に公開鍵のパスを入れると、コミットに SSH 署名を付けます (標準の機械では `~/.ssh/id_ed25519.pub`)。
 鍵はリポジトリに置かず、**機械で最初に作ります**。
 
 ```sh
 ssh-keygen -t ed25519 -C <この機械の名前>
 # 公開鍵 (~/.ssh/id_ed25519.pub) を GitHub / GitLab に登録する
 # (認証用の鍵と、署名用の鍵 (Signing Key) の両方に登録する)
-nix run ~/.dotfile#switch   # allowed_signers が鍵から作られる
+nix run ~/.dotfile#switch   # (機械ごとの flake) allowed_signers が鍵から作られる
 ```
 
 - 鍵が無いうちは、`lh.git.signingKey` を入れていると **commit が署名で落ちます** (`No such file` など)。
-  回避は、鍵を作るまで `git -c commit.gpgsign=false commit ...` で打つか、`home/default.nix` の `lh.git.signingKey` を消す (署名しない) ことです
+  回避は、鍵を作るまで `git -c commit.gpgsign=false commit ...` で打つか、機械ごとの flake の `homeModules` で `lh.git.signingKey = lib.mkForce null;` を足す (署名しない) ことです
 - `allowed_signers` (`~/.config/git/allowed_signers`) は home-manager の適用時に公開鍵から作ります。鍵を作る前に適用した場合は、作ったあとにもう一度適用してください
 
 ### direnv・glab・端末の道具
@@ -191,12 +191,14 @@ VS Code には direnv の拡張 (`mkhl.direnv`) も入ります。端末の道�
 
 ### 試験
 
-`nix flake check` は、部品だけで組んだ `nixosConfigurations.example` と `homeConfigurations.example`
+`nix flake check` は、`lib.mkMachine` を別の値 (alice) で呼んだ評価 (`eval-machine-template`。機械ごとの flake の確かめ) と、部品だけで組んだ `nixosConfigurations.example` と `homeConfigurations.example`
 (`specialArgs` なし、ダミーの hardware と仮のユーザ) の評価を通します。実機では使いません。
 
-## 作者の機械 (hosts/workstation と home/)
+## 標準の機械 (hosts/workstation と home/)
 
-以降は、上の部品を使った作者の機械の設定と、その手順です。
+以降は、上の部品を使った「標準の機械」の設定と、その手順です。`lib.mkMachine` が、名前・hardware・git の値を差し替えて組みます。
+この repo の `flake.nix` が持つ既定の名前 (lazyhoge / wks-01)・仮の hardware・仮の git の値は、評価の試験と見本のためのものです (実機の値ではありません)。
+自分の機械の値は、機械ごとの flake に書きます (「使い方」)。
 
 ## 鎖
 
@@ -230,9 +232,11 @@ MOK に登録する鍵は、lanzaboote の `pkiBundle` の db 鍵 (`/var/lib/sbc
 ## 構造
 
 ```
-flake.nix                                  nixosModules / homeModules (部品) / nixosConfigurations.{<hostname>,example} / homeConfigurations.{nixos,generic,example} / apps.switch / checks
-hosts/workstation/                         機械の設定 (lh.* の有効化・ユーザ)。ホスト名は flake.nix の hostname
-  hardware-configuration.nix               仮のもの (下の手順で機械のものに差し替える)
+flake.nix                                  nixosModules / homeModules (部品) / lib / templates / nixosConfigurations.{<hostname>,example} / homeConfigurations.{nixos,generic,example} / apps.switch / checks
+lib/default.nix                             lib.mkMachine (機械ごとの flake が呼ぶ組み立ての関数)
+templates/machine/                         機械ごとの flake のひな形 (flake.nix・hardware-configuration.nix)
+hosts/workstation/                         標準の機械の NixOS (lh.* の有効化・ユーザ)。名前と hardware は mkMachine の引数
+  hardware-configuration.nix               flake.nix の既定の機械 (評価の試験用) が使う仮のもの
 modules/nixos/
   core/                                    全ホスト共通の土台 (locale・nix・NetworkManager)。nixosModules.core
   hardware/secure-boot-shim.nix            lh.hardware.secureBootShim (shim + MOK + lanzaboote)
@@ -240,8 +244,8 @@ modules/nixos/
   apps/                                    lh.apps.wireshark.enable
 modules/home/                              部品 homeModules の実体 (shell・git・ssh・develop・wezterm・browser・base・fonts・fcitx5・hyprland/)
 modules/shared/                            NixOS と home-manager が同じ値を読む定義 (fonts.nix・fcitx5-settings.nix)
-home/                                      単独の home-manager の入口 (git の名前とメール・署名の鍵)。ユーザ名は flake.nix の username
-.github/workflows/check.yml                CI (nix flake check と gitleaks)
+home/                                      標準の機械の home-manager (署名の鍵など)。ユーザ名と git の名前・メールは mkMachine の引数
+.github/workflows/check.yml                CI (nix flake check・gitleaks・Ubuntu の上に ひな形から実際に当てる試験)
 ```
 
 `lh.hardware.secureBootShim` のオプション:
@@ -275,34 +279,85 @@ ESP の場所は `boot.loader.efi.efiSysMountPoint` (この機械では `/boot/e
 
 ## 使い方
 
-```sh
-# 1. clone する
-git clone https://github.com/lazyhoge/dotfile-wks ~/.dotfile
+この repo は「公開の土台 (base)」です。機械ごとに、base を input で読む小さな flake (公開しない) を1つ作り、
+その機械の名前・hardware・追加のモジュールだけを持たせます。base を更新しても、機械側を書き換え直す必要はありません。
 
-# 1-b. 名前を自分のものに変える。直すのは次の2か所だけ
-#   flake.nix の先頭:              username = "..."; と hostname = "...";
-#   home/default.nix:              programs.git.settings.user の name と email
-#   (ディレクトリ名に人やホストの名前は入っていないので、変えるのはこの2か所だけ)
-#   変えたファイルは git が追跡しているので、commit しなくても flake から見える
-
-# 2. 仮の hardware-configuration.nix を、機械のもので差し替える。
-#    置き換え前の OS のループマウント (snap など) が fileSystems に入っていたら消す
-diff /etc/nixos/hardware-configuration.nix ~/.dotfile/hosts/workstation/hardware-configuration.nix
-cp /etc/nixos/hardware-configuration.nix ~/.dotfile/hosts/workstation/hardware-configuration.nix
-
-# 3. NixOS を当てる (flakes がまだ有効でなければ NIX_CONFIG="experimental-features = nix-command flakes" を付ける)
-nixos-rebuild switch --flake ~/.dotfile#<hostname> --sudo   # <hostname> は flake.nix の hostname の値
-
-# 4. home-manager (初回も以後も、これ1つ。NixOS なら nixos、それ以外なら generic を自動で選ぶ)
-cd ~/.dotfile && nix run .#switch
+```
+base (この repo)            nixosModules / homeModules / lib.mkMachine / templates
+  ^ input
+機械ごとの flake (公開しない)  username・hostname・git・hardware・追加のモジュール
 ```
 
-git の名前とメールは `home/default.nix` にあります (メールは仮の値)。
+### 新しい機械
+
+```sh
+# 1. ひな形から機械ごとの flake を作る (flakes がまだ有効でなければ NIX_CONFIG="experimental-features = nix-command flakes" を付ける)
+mkdir ~/.dotfile && cd ~/.dotfile
+nix flake init -t github:lazyhoge/dotfile-wks#machine
+
+# 2. flake.nix の4つの値 (username・hostname・git.name・git.email) を自分のものに書き換える。
+#    CHANGE-ME が残っていると、評価が「書き換えてから当てる」という文言で止まる
+
+# 3. hardware を写す (NixOS の機械だけ。ひな形のままだと評価が止まる)。
+#    置き換え前の OS のループマウント (snap など) が fileSystems に入っていたら消す
+cp /etc/nixos/hardware-configuration.nix ~/.dotfile/hardware-configuration.nix
+
+# 4. NixOS を当てる (NixOS 以外の機械は飛ばす)
+nixos-rebuild switch --flake .#<hostname> --sudo
+
+# 5. home-manager (NixOS なら nixos、それ以外なら generic を自動で選ぶ)
+nix run .#switch
+```
+
 新しいユーザにはパスワードを付けてください (`sudo passwd <username>`。付けるまで GDM からログインできません)。
 
 ### 更新
 
-`nix flake update` を実行し、`flake.lock` の差分を commit します (tarball の配布はしません)。
+```sh
+cd ~/.dotfile
+nix flake update base                       # base と、base が lock した nixpkgs などを進める
+nixos-rebuild switch --flake .#<hostname> --sudo
+nix run .#switch
+```
+
+### 追加の設定 (この機械だけ・非公開のもの)
+
+`flake.nix` の `nixosModules`・`homeModules` に、モジュールを足します。非公開の設定を別の repo に置くなら、
+その repo を機械ごとの flake の input に足し、`nixosModules = [ inputs.private.nixosModules.default ]` のように渡します
+(例はひな形のコメント)。部品の option は [部品として使う](#部品として使う) と同じです。
+
+### git の扱い
+
+- 機械ごとの flake は、**git に入れなくても動きます** (path の flake)。作ったディレクトリのまま `nix run .#switch` できます
+- git に入れるなら、新しいファイル (`hardware-configuration.nix` など) は `git add` しないと flake から見えません
+- 名前や hardware が入るので、**公開の場所へ push しないでください**。非公開の remote だけにします
+
+### `lib.mkMachine` の引数と返り値
+
+`inputs.base.lib.mkMachine { ... }` は、flake の出力 (の一部) を返します。
+
+| 引数 | 既定 | 意味 |
+| --- | --- | --- |
+| `self` | (必須) | 呼ぶ側の flake (`inputs.self`)。`nix run .#switch` が当てる flake を指す |
+| `username` | (必須) | ユーザ名 |
+| `hostname` | (必須) | ホスト名。`nixosConfigurations` の名前にもなる |
+| `hardware` | (必須) | `hardware-configuration.nix` のパス、または NixOS モジュール |
+| `git` | (必須) | `{ name, email }` |
+| `system` | `"x86_64-linux"` | |
+| `nixosModules` | `[ ]` | 追加の NixOS モジュール |
+| `homeModules` | `[ ]` | 追加の home-manager モジュール |
+
+返り値は `nixosConfigurations.<hostname>`・`homeConfigurations.{nixos,generic}`・`apps.<system>.switch` です。
+中身は、この repo の「標準の機械」(`hosts/workstation` と `home/`) です。
+
+### 「clone して書き換える」形からの移り方
+
+以前の使い方 (この repo を clone して `flake.nix` の先頭や `home/default.nix` を書き換える) は、移るまで動き続けます。移るには:
+
+1. 今の clone を別名に退ける (`mv ~/.dotfile ~/.dotfile-old`)
+2. 上の「新しい機械」の 1〜3 を行う。hardware は `~/.dotfile-old/hosts/workstation/hardware-configuration.nix` を写せる
+3. 4・5 を行い、動くことを確かめる
+4. `rm -rf ~/.dotfile-old`
 
 ### 入口の選び方 (`nix run .#switch`)
 
@@ -350,8 +405,8 @@ home-manager の設定は同じものを使え、土台の OS に合わせて自
    experimental-features = nix-command flakes
    ```
 
-3. **clone して名前を変える。** 「使い方」の 1・1-b と同じ (`flake.nix` の `username`、`home/default.nix` の git の名前とメール)。
-   NixOS 用の `hostname`・`hosts/` は使わない
+3. **機械ごとの flake を作る。** 「使い方」の「新しい機械」の 1・2 と同じ (`username` と git の値を書く。`hostname` は評価に使われるだけ)。
+   hardware の写し (3) と `nixos-rebuild` (4) は飛ばし、`nix run .#switch` だけを使う
 4. **当てる:**
 
    ```sh
@@ -407,7 +462,7 @@ home-manager の設定は同じものを使え、土台の OS に合わせて自
 ## 検査
 
 ```sh
-nix flake check                          # NixOS と home-manager の評価、gitleaks
+nix flake check                          # NixOS と home-manager の評価、機械ごとの flake の評価、gitleaks
 ```
 
 ## ライセンス
