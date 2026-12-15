@@ -37,7 +37,8 @@ jobs:
             -e 's/name = "CHANGE-ME"/name = "CI"/' \
             -e 's/email = "CHANGE-ME"/email = "ci@example.invalid"/' \
             flake.nix
-          if grep -q CHANGE-ME flake.nix; then echo "CHANGE-ME が残っている" >&2; exit 1; fi
+          # コメントにも CHANGE-ME の語があるので、値 (引用符つき) だけを見る
+          if grep -q '"CHANGE-ME"' flake.nix; then echo "CHANGE-ME が残っている" >&2; exit 1; fi
 
           # base は checkout した木にする (lock に残るので、switch が評価し直しても同じ base になる)
           nix flake lock --override-input base "path:$GITHUB_WORKSPACE"
