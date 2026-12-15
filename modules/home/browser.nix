@@ -1,6 +1,6 @@
 { pkgs, ... }:
 {
-  # ブラウザ。Hyprland の $mainMod, B と BROWSER (desktop/hyprland) が指す。
+  # ブラウザ。Hyprland の $mainMod, B と BROWSER (modules/home/hyprland) が指す。
   # vivaldi のラッパは NIXOS_OZONE_WL を見ないので、Wayland ネイティブ起動を引数で明示する。
   # XWayland のままだと fcitx5 (waylandFrontend = true) に繋がらず日本語入力に切り替えられない。
   # hint=auto にしておけば WAYLAND_DISPLAY が無い環境では X11 に戻る。

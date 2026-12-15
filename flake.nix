@@ -1,5 +1,5 @@
 {
-  description = "Secure Boot を有効のまま shim と MOK で lanzaboote を起動するための NixOS・home-manager の部品集 (wks-01 はその使用例)";
+  description = "Secure Boot を有効のまま shim と MOK で lanzaboote を起動するための NixOS・home-manager の部品集 (hosts/workstation と home/ はその使用例)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
@@ -52,13 +52,13 @@
       };
 
       homeModules = {
-        shell = ./users/lazyhoge/programs/shell.nix;
-        git = ./users/lazyhoge/programs/git.nix;
-        ssh = ./users/lazyhoge/programs/ssh.nix;
-        develop = ./users/lazyhoge/programs/develop.nix;
-        wezterm = ./users/lazyhoge/programs/wezterm.nix;
-        browser = ./users/lazyhoge/programs/browser.nix;
-        hyprland = ./users/lazyhoge/desktop/hyprland;
+        shell = ./modules/home/shell.nix;
+        git = ./modules/home/git.nix;
+        ssh = ./modules/home/ssh.nix;
+        develop = ./modules/home/develop.nix;
+        wezterm = ./modules/home/wezterm.nix;
+        browser = ./modules/home/browser.nix;
+        hyprland = ./modules/home/hyprland;
         dev = {
           imports = [
             inputs.self.homeModules.shell
@@ -131,11 +131,11 @@
       };
 
       # ------------------------------------------------------------------
-      # wks-01: この repo の作者の機械の例 (上の部品を使う)
+      # この repo の作者の機械 (hosts/workstation と home/)。名前は先頭の username・hostname (上の部品を使う)
       # ------------------------------------------------------------------
       nixosConfigurations.${hostname} = inputs.nixpkgs.lib.nixosSystem {
         inherit system;
-        modules = [ ./hosts/wks-01 ];
+        modules = [ ./hosts/workstation ];
         specialArgs = {
           inherit inputs username hostname;
         };
@@ -150,19 +150,19 @@
         extraSpecialArgs = {
           inherit inputs username;
         };
-        modules = [ ./users/lazyhoge ];
+        modules = [ ./home ];
       };
 
       checks.${system} = {
         # toplevel の評価だけを確かめる (ビルドはしない)。
         # drvPath の文字列から依存の記録を外し、評価した結果だけを強制する。
-        eval-wks-01 =
+        eval-host =
           let
             drvPath =
               builtins.unsafeDiscardStringContext
                 inputs.self.nixosConfigurations.${hostname}.config.system.build.toplevel.drvPath;
           in
-          pkgs.runCommand "eval-wks-01" { } ''
+          pkgs.runCommand "eval-host" { } ''
             echo ${drvPath} > $out
           '';
 
@@ -199,7 +199,7 @@
             lib = inputs.nixpkgs.lib;
             sessionHyprland =
               lib.findFirst (p: (p.pname or "") == "hyprland")
-                (throw "wks-01 の displayManager.sessionPackages に hyprland が無い")
+                (throw "${hostname} の displayManager.sessionPackages に hyprland が無い")
                 inputs.self.nixosConfigurations.${hostname}.config.services.displayManager.sessionPackages;
             homeHyprland =
               inputs.self.homeConfigurations.desktop.config.wayland.windowManager.hyprland.finalPackage;

@@ -1,4 +1,4 @@
-# nixos configure of wks-01 (Secure Boot 有効のまま動かす開発用ワークステーション)
+# 開発用ワークステーションの NixOS (Secure Boot 有効のまま動かす)。ホスト名・ユーザ名は flake.nix の先頭で決める
 # この repo の作者の機械の例。部品 (flake.nix の nixosModules.default) を使っている。
 
 {

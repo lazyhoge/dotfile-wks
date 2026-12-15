@@ -16,7 +16,7 @@ in
     #   NixOS (ここ)        : 「この機械で Hyprland にログインできる」ことだけ。
     #                         ログイン画面 (GDM など) のセッション一覧に載せる。
     #   home-manager        : Hyprland 本体の起動する設定・portal・環境変数など「デスクトップの中身」
-    #                         (users/lazyhoge/desktop/hyprland、homeModules.hyprland)。
+    #                         (modules/home/hyprland、homeModules.hyprland)。
     #
     # programs.hyprland.enable は使わない。それは hyprland 本体のほか portal
     # (xdg-desktop-portal-hyprland / -gtk) までシステム側に入れ、home-manager の portal と

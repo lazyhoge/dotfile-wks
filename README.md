@@ -1,6 +1,6 @@
 # dotfile-wks
 
-wks-01 (開発用の NixOS 機) の設定と、他の人が使える部品 (NixOS・home-manager のモジュール) です。
+開発用の NixOS 機 (hosts/workstation と home/) の設定と、他の人が使える部品 (NixOS・home-manager のモジュール) です。
 部品の使い方は「部品として使う」を見てください。
 
 **Secure Boot を有効にしたまま**、
@@ -166,7 +166,7 @@ GNOME は残るので、ログイン画面 (GDM) の歯車でセッションを 
 agent は NixOS の `services.gnome.gcr-ssh-agent` (GNOME と一緒に有効になる。無い構成では自分で有効にする) を使い、
 `programs.ssh.startAgent` は有効にしません (同時には有効にできません)。
 
-`homeModules.git` の `lh.git.signingKey` に公開鍵のパスを入れると、コミットに SSH 署名を付けます (wks-01 は `~/.ssh/id_ed25519.pub`)。
+`homeModules.git` の `lh.git.signingKey` に公開鍵のパスを入れると、コミットに SSH 署名を付けます (home/ では `~/.ssh/id_ed25519.pub`)。
 鍵はリポジトリに置かず、**機械で最初に作ります**。
 
 ```sh
@@ -177,7 +177,7 @@ home-manager switch --flake ~/.dotfile#desktop   # allowed_signers が鍵から�
 ```
 
 - 鍵が無いうちは、`lh.git.signingKey` を入れていると **commit が署名で落ちます** (`No such file` など)。
-  回避は、鍵を作るまで `git -c commit.gpgsign=false commit ...` で打つか、`users/lazyhoge/default.nix` の `lh.git.signingKey` を消す (署名しない) ことです
+  回避は、鍵を作るまで `git -c commit.gpgsign=false commit ...` で打つか、`home/default.nix` の `lh.git.signingKey` を消す (署名しない) ことです
 - `allowed_signers` (`~/.config/git/allowed_signers`) は home-manager の適用時に公開鍵から作ります。鍵を作る前に適用した場合は、作ったあとにもう一度適用してください
 
 ### direnv・glab・端末の道具
@@ -191,7 +191,7 @@ VS Code には direnv の拡張 (`mkhl.direnv`) も入ります。端末の道�
 `nix flake check` は、部品だけで組んだ `nixosConfigurations.example` と `homeConfigurations.example`
 (`specialArgs` なし、ダミーの hardware と仮のユーザ) の評価を通します。実機では使いません。
 
-## wks-01 (この repo の作者の機械の例)
+## 作者の機械 (hosts/workstation と home/)
 
 以降は、上の部品を使った作者の機械の設定と、その手順です。
 
@@ -227,15 +227,16 @@ MOK に登録する鍵は、lanzaboote の `pkiBundle` の db 鍵 (`/var/lib/sbc
 ## 構造
 
 ```
-flake.nix                                  nixosModules / homeModules (部品) / nixosConfigurations.{wks-01,example} / homeConfigurations.{desktop,example} / checks
-hosts/wks-01/                         ホスト固有の値と、lh.* の有効化
+flake.nix                                  nixosModules / homeModules (部品) / nixosConfigurations.{<hostname>,example} / homeConfigurations.{desktop,example} / checks
+hosts/workstation/                         機械の設定 (lh.* の有効化・ユーザ)。ホスト名は flake.nix の hostname
   hardware-configuration.nix               仮のもの (下の手順で機械のものに差し替える)
 modules/nixos/
   core/                                    全ホスト共通の土台 (locale・nix・NetworkManager)。nixosModules.core
   hardware/secure-boot-shim.nix            lh.hardware.secureBootShim (shim + MOK + lanzaboote)
   desktop/                                 lh.desktop.{audio,fcitx5,fonts,gnome,hyprland}.enable
   apps/                                    lh.apps.wireshark.enable
-users/lazyhoge/                          単独の home-manager (lazyhoge の名前とメール) と、部品 homeModules の実体 (programs/ と desktop/hyprland/)
+modules/home/                              部品 homeModules の実体 (shell・git・ssh・develop・wezterm・browser・hyprland/)
+home/                                      単独の home-manager の入口 (git の名前とメール・署名の鍵)。ユーザ名は flake.nix の username
 .github/workflows/check.yml                CI (nix flake check と gitleaks)
 ```
 
@@ -276,14 +277,14 @@ git clone https://github.com/lazyhoge/dotfile-wks ~/.dotfile
 
 # 1-b. 名前を自分のものに変える。直すのは次の2か所だけ
 #   flake.nix の先頭:              username = "..."; と hostname = "...";
-#   users/lazyhoge/default.nix:    programs.git.settings.user の name と email
-#   (ディレクトリ名 hosts/wks-01・users/lazyhoge はそのままでよい)
+#   home/default.nix:              programs.git.settings.user の name と email
+#   (ディレクトリ名に人やホストの名前は入っていないので、変えるのはこの2か所だけ)
 #   変えたファイルは git が追跡しているので、commit しなくても flake から見える
 
 # 2. 仮の hardware-configuration.nix を、機械のもので差し替える。
 #    置き換え前の OS のループマウント (snap など) が fileSystems に入っていたら消す
-diff /etc/nixos/hardware-configuration.nix ~/.dotfile/hosts/wks-01/hardware-configuration.nix
-cp /etc/nixos/hardware-configuration.nix ~/.dotfile/hosts/wks-01/hardware-configuration.nix
+diff /etc/nixos/hardware-configuration.nix ~/.dotfile/hosts/workstation/hardware-configuration.nix
+cp /etc/nixos/hardware-configuration.nix ~/.dotfile/hosts/workstation/hardware-configuration.nix
 
 # 3. NixOS を当てる (flakes がまだ有効でなければ NIX_CONFIG="experimental-features = nix-command flakes" を付ける)
 nixos-rebuild switch --flake ~/.dotfile#<hostname> --sudo   # <hostname> は flake.nix の hostname の値
@@ -295,8 +296,8 @@ nix run home-manager/release-26.05 -- switch --flake ~/.dotfile#desktop
 home-manager switch --flake ~/.dotfile#desktop
 ```
 
-git の名前とメールは `users/lazyhoge/default.nix` にあります (メールは仮の値)。
-新しいユーザにはパスワードを付けてください (`sudo passwd lazyhoge`。付けるまで GDM からログインできません)。
+git の名前とメールは `home/default.nix` にあります (メールは仮の値)。
+新しいユーザにはパスワードを付けてください (`sudo passwd <username>`。付けるまで GDM からログインできません)。
 
 ### 更新
 

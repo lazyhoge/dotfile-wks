@@ -3,7 +3,7 @@
   nix = {
     # root として走るので刈れるのは /nix/var/nix/profiles 配下だけ。
     # 単独の home-manager の世代は ~/.local/state/nix/profiles にあり
-    # ここでは届かないため、users/lazyhoge/default.nix 側にも nix.gc を置く。
+    # ここでは届かないため、home/default.nix 側にも nix.gc を置く。
     # 値は mkDefault なので、利用者は上書きできる。
     gc = {
       automatic = lib.mkDefault true;
