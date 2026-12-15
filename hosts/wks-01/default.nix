@@ -31,6 +31,7 @@
       fcitx5.enable = true;
       fonts.enable = true;
       gnome.enable = true;
+      hyprland.enable = true;
     };
   };
 

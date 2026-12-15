@@ -1,0 +1,100 @@
+/* 配色は rofi/theme.rasi と同じ値 (~/.config/hypr/colors の壁紙パレット)。
+   ふだんは文字色とアクセントの 2 色だけにし、色で目を引くのは
+   状態を知らせたいとき (warning / critical / 更新あり) に限る。 */
+@define-color bg       #1d192b;
+@define-color bg-alt   #2a2540;
+@define-color fg       #c3dde7;
+@define-color fg-dim   #889aa1;
+@define-color accent   #73B3D4;
+@define-color warning  #f9e2af;
+@define-color critical #f28fad;
+
+       * {
+         /* JetBrainsMono Nerd Font は未導入で、Noto Sans CJK JP に落ちていた。
+            UDEV Gothic NF は ASCII が JetBrains Mono で Nerd Font アイコンも入っている。 */
+         font-family: "UDEV Gothic NF";
+         font-size: 12pt;
+         font-weight: bold;
+         border-radius: 8px;
+         transition-property: background-color, color;
+         transition-duration: 0.5s;
+         color: @fg;
+       }
+       /* 以前は .warning / .critical を赤く点滅させ続けていた。メモリが閾値を
+          超えている間ずっと点滅して気が散るので、色を変えるだけにする。 */
+       .warning {
+         color: @warning;
+       }
+       .critical {
+         color: @critical;
+       }
+       window#waybar {
+         background-color: transparent;
+       }
+       window > box {
+         margin-left: 5px;
+         margin-right: 5px;
+         margin-top: 5px;
+         background-color: @bg;
+         padding: 3px;
+         padding-left: 8px;
+         /* rofi の panel と同じ枠 */
+         border: 2px solid alpha(@accent, 0.4);
+         border-radius: 10px;
+       }
+ #workspaces {
+         padding-left: 0px;
+         padding-right: 4px;
+       }
+ #workspaces button {
+         padding-top: 5px;
+         padding-bottom: 5px;
+         padding-left: 6px;
+         padding-right: 6px;
+       }
+ #workspaces button label {
+         color: @fg-dim;
+       }
+ #workspaces button.active {
+         background-color: @accent;
+       }
+ #workspaces button.active label {
+         color: @bg;
+       }
+ #workspaces button.urgent label {
+         color: @critical;
+       }
+ #workspaces button:hover {
+         background-color: @bg-alt;
+         box-shadow: none;
+       }
+ #workspaces button.active:hover {
+         background-color: @accent;
+       }
+       tooltip {
+         background: @bg;
+         border: 2px solid alpha(@accent, 0.4);
+       }
+       tooltip label {
+         color: @fg;
+       }
+ #custom-launcher {
+         font-size: 20px;
+         padding-left: 8px;
+         padding-right: 6px;
+         color: @accent;
+       }
+ #mode, #clock, #memory, #temperature, #cpu, #pulseaudio, #network, #custom-powermenu {
+         padding-left: 10px;
+         padding-right: 10px;
+       }
+ #network.disconnected, #pulseaudio.muted {
+         color: @fg-dim;
+       }
+ #custom-powermenu {
+         padding-right: 8px;
+       }
+ #tray {
+         padding-right: 8px;
+         padding-left: 10px;
+       }

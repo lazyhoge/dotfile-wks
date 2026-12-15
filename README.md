@@ -90,7 +90,7 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 | 部品 | 中身 |
 | --- | --- |
 | `nixosModules.secure-boot-shim` | `lh.hardware.secureBootShim` と、この flake の input の lanzaboote のモジュール |
-| `nixosModules.desktop` | `lh.desktop.{audio,fcitx5,fonts,gnome}` (GNOME・fcitx5 + mozc・フォント・PipeWire) |
+| `nixosModules.desktop` | `lh.desktop.{audio,fcitx5,fonts,gnome,hyprland}` (GNOME・Hyprland・fcitx5 + mozc・フォント・PipeWire) |
 | `nixosModules.core` | locale (日本語)・タイムゾーン (Asia/Tokyo)・gc・NetworkManager・flakes の有効化 |
 | `nixosModules.default` | 上の3つをまとめたもの |
 
@@ -109,6 +109,7 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 | `lh.desktop.fcitx5.enable` | `false` | fcitx5 + mozc |
 | `lh.desktop.fonts.enable` | `false` | Noto CJK + UDEV Gothic |
 | `lh.desktop.gnome.enable` | `false` | GNOME + GDM |
+| `lh.desktop.hyprland.enable` | `false` | Hyprland (nixpkgs 版)。GNOME と併存でき、GDM のセッション選択で切り替える |
 
 ### secure-boot-shim の前提
 
@@ -123,9 +124,36 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 | --- | --- |
 | `homeModules.shell` | zsh (補完・色付け・履歴検索)・fzf・eza・starship |
 | `homeModules.git` | `programs.git` の共通の設定。**名前とメールは含まない** (利用者が `programs.git.settings.user` で設定) |
-| `homeModules.develop` | VS Code と拡張 |
+| `homeModules.develop` | VS Code と拡張・direnv (nix-direnv)・glab (GitLab の CLI) |
 | `homeModules.wezterm` | WezTerm (日本語フォント) |
-| `homeModules.dev` | 上の4つをまとめたもの |
+| `homeModules.hyprland` | Hyprland のデスクトップ一式 (waybar・rofi・mako・cliphist・udiskie・カーソル・テーマ・portal・fcitx5 の宣言との照合) |
+| `homeModules.browser` | Firefox |
+| `homeModules.dev` | shell・git・develop・wezterm をまとめたもの (デスクトップには依存しない。hyprland・browser は含まない) |
+
+### Hyprland
+
+`lh.desktop.hyprland.enable = true` (NixOS) と `homeModules.hyprland` (home-manager) で入ります。GNOME は残るので、
+ログイン画面 (GDM) の歯車でセッションを `Hyprland` に切り替えてください。
+
+主なキー (`$mainMod` は Super):
+
+| キー | 動作 |
+| --- | --- |
+| `Super+R` | ランチャ (rofi) |
+| `Super+Q` | 端末 (kitty) |
+| `Super+B` | Firefox |
+| `Super+C` / `Super+Shift+C` | ウィンドウを閉じる / 強制終了 |
+| `Super+V` | クリップボードの履歴 |
+| `Super+Tab` | ワークスペース一覧 (hyprspace) |
+| `Super+1`..`0` | ワークスペースの切り替え (`Shift` 付きで窓を移す) |
+| `Print` / `Super+Shift+S` | 範囲を選んでスクリーンショット |
+
+画面の解像度や配置は `nwg-displays` で設定します (`~/.config/hypr/monitors.conf` に書き出され、Nix の管理外で残ります)。
+
+### direnv・glab
+
+`homeModules.develop` は direnv (nix-direnv 付き。zsh への組み込みは home-manager の既定) と glab (GitLab の CLI) を入れます。
+`.envrc` に `use flake` と書いて `direnv allow` します。
 
 ### 試験
 
@@ -174,8 +202,8 @@ hosts/wks-01/                         ホスト固有の値と、lh.* の有効�
 modules/nixos/
   core/                                    全ホスト共通の土台 (locale・nix・NetworkManager)。nixosModules.core
   hardware/secure-boot-shim.nix            lh.hardware.secureBootShim (shim + MOK + lanzaboote)
-  desktop/                                 lh.desktop.{audio,fcitx5,fonts,gnome}.enable
-users/lazyhoge/                          単独の home-manager (lazyhoge の名前とメール) と、部品 homeModules の実体 (programs/)
+  desktop/                                 lh.desktop.{audio,fcitx5,fonts,gnome,hyprland}.enable
+users/lazyhoge/                          単独の home-manager (lazyhoge の名前とメール) と、部品 homeModules の実体 (programs/ と desktop/hyprland/)
 .github/workflows/check.yml                CI (nix flake check と gitleaks)
 ```
 

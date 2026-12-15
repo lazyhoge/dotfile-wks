@@ -51,6 +51,8 @@
         git = ./users/lazyhoge/programs/git.nix;
         develop = ./users/lazyhoge/programs/develop.nix;
         wezterm = ./users/lazyhoge/programs/wezterm.nix;
+        browser = ./users/lazyhoge/programs/browser.nix;
+        hyprland = ./users/lazyhoge/desktop/hyprland;
         dev = {
           imports = [
             inputs.self.homeModules.shell
@@ -88,6 +90,7 @@
                 fcitx5.enable = true;
                 fonts.enable = true;
                 gnome.enable = true;
+                hyprland.enable = true;
               };
             };
 
@@ -103,6 +106,8 @@
         };
         modules = [
           inputs.self.homeModules.dev
+          inputs.self.homeModules.hyprland
+          inputs.self.homeModules.browser
           {
             home = {
               username = "example-user";

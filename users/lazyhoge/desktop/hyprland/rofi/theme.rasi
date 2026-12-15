@@ -1,0 +1,178 @@
+/*
+ * 配色は ~/.config/hypr/colors (壁紙の色から取ったパレット) に揃える。
+ * 角丸は Hyprland の decoration:rounding (10) に合わせる。
+ *
+ * 箱の外をクリックして閉じるため、window は画面全体を覆う透明な layer にして、
+ * 見える箱 (panel) を spacer で位置決めしている。rofi 2.0 の Wayland 版は
+ * click-to-exit を実装しておらず (wayland/view.c の temp_click_to_exit = NULL)、
+ * layer の外のクリックは rofi に届かないため。閉じる動作は rofi/default.nix の
+ * kb-cancel に足した MousePrimary が担う。
+ *
+ * 位置の既定は画面中央 (キーボードから開く Super+R / Super+V 用)。
+ * waybar からマウスで開くときは -theme-str で spacer を外して上隅に寄せている
+ * (waybar/default.nix の rofiNearWest / rofiNearEast)。
+ */
+
+configuration {
+    modi:                  "drun,run,filebrowser,window";
+    show-icons:            true;
+    display-drun:          "Apps";
+    display-run:           "Run";
+    display-filebrowser:   "Files";
+    display-window:        "Windows";
+    drun-display-format:   "{name}";
+    window-format:         "{w} · {c} · {t}";
+}
+
+* {
+    /* JetBrains Mono Nerd Font は未導入 (fonts.nix で nerd-fonts を絞った)。
+       UDEV Gothic NF の ASCII は JetBrains Mono そのもので、Nerd Font アイコンと
+       日本語も入っている。 */
+    font:                  "UDEV Gothic NF 13";
+
+    /* hypr/colors の $background は ee (93%) だが、rofi の layer にはぼかしが
+       掛からず背後の文字が読めてしまうので不透明にする。 */
+    bg:                    #1d192b;
+    bg-alt:                #2a2540;
+    fg:                    #c3dde7;
+    fg-dim:                #889aa1;
+    accent:                #73B3D4;
+    accent-soft:           #73B3D426;
+    active:                #9CB4E3;
+    urgent:                #f28fad;
+
+    background-color:      transparent;
+    text-color:            @fg;
+}
+
+window {
+    fullscreen:            true;
+    transparency:          "real";
+    /* fullscreen の layer は waybar の exclusive zone を避けず y=0 から覆うので、
+       上は waybar の高さ (36px) を足す。隙間は waybar の枠の余白 5px に揃える。 */
+    padding:               41px 5px 5px 5px;
+    background-color:      transparent;
+}
+
+mainbox {
+    orientation:           horizontal;
+    children:              [ "spacer-left", "column", "spacer-right" ];
+}
+column {
+    orientation:           vertical;
+    expand:                false;
+    width:                 720px;
+    children:              [ "spacer-top", "panel", "spacer-bottom" ];
+}
+spacer-left, spacer-right, spacer-top, spacer-bottom {
+    expand:                true;
+}
+
+panel {
+    expand:                false;
+    padding:               16px;
+    spacing:               12px;
+    border:                2px;
+    border-color:          #73B3D466;
+    border-radius:         10px;
+    background-color:      @bg;
+    children:              [ "inputbar", "message", "listview", "mode-switcher" ];
+}
+/* box は余った高さを expand な子に均等割りする (widgets/box.c)。listview 以外が
+   広がると listview の取り分が lines 行ぶんを下回って最後の 1 行が落ちる。 */
+inputbar, message, mode-switcher {
+    expand:                false;
+}
+
+inputbar {
+    padding:               10px 14px;
+    spacing:               12px;
+    border-radius:         8px;
+    background-color:      @bg-alt;
+    children:              [ "prompt", "entry" ];
+}
+prompt {
+    text-color:            @accent;
+}
+entry {
+    cursor:                text;
+    placeholder:           "Search";
+    placeholder-color:     @fg-dim;
+}
+
+listview {
+    lines:                 8;
+    columns:               1;
+    cycle:                 true;
+    dynamic:               true;
+    scrollbar:             false;
+    /* panel は expand: false なので、件数に合わせて縮めると最初の配置で高さ 0 に
+       潰れる。高さは lines で固定し、数行のメニューは呼び出し側が -l で行数を渡す。 */
+    fixed-height:          true;
+    spacing:               4px;
+}
+
+element {
+    padding:               8px 12px;
+    spacing:               12px;
+    border:                0px 0px 0px 3px;
+    border-color:          transparent;
+    border-radius:         6px;
+    cursor:                pointer;
+}
+element normal.active,
+element alternate.active {
+    text-color:            @active;
+}
+element normal.urgent,
+element alternate.urgent {
+    text-color:            @urgent;
+}
+element selected.normal,
+element selected.active {
+    background-color:      @accent-soft;
+    border-color:          @accent;
+}
+element selected.urgent {
+    background-color:      @accent-soft;
+    border-color:          @urgent;
+    text-color:            @urgent;
+}
+element-icon {
+    size:                  32px;
+    cursor:                inherit;
+}
+element-text {
+    text-color:            inherit;
+    vertical-align:        0.5;
+    highlight:             bold #73B3D4;
+    cursor:                inherit;
+}
+
+mode-switcher {
+    spacing:               8px;
+}
+button {
+    padding:               8px;
+    border-radius:         6px;
+    background-color:      @bg-alt;
+    text-color:            @fg-dim;
+    cursor:                pointer;
+}
+button selected {
+    background-color:      @accent-soft;
+    text-color:            @accent;
+}
+
+textbox {
+    padding:               10px 14px;
+    border-radius:         8px;
+    background-color:      @bg-alt;
+}
+error-message {
+    padding:               16px;
+    border:                2px;
+    border-color:          @urgent;
+    border-radius:         10px;
+    background-color:      @bg;
+}

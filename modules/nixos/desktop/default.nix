@@ -6,6 +6,7 @@
     ./fcitx5.nix
     ./fonts.nix
     ./gnome.nix
+    ./hyprland.nix
   ];
 
   programs.dconf.enable = true;

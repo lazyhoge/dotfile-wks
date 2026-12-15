@@ -4,6 +4,8 @@
 {
   imports = [
     inputs.self.homeModules.dev
+    inputs.self.homeModules.hyprland
+    inputs.self.homeModules.browser
   ];
 
   # username は flake.nix の extraSpecialArgs から受け取る
