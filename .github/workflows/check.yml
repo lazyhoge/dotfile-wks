@@ -1,0 +1,21 @@
+name: check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # gitleaks で全履歴を走査するため
+          fetch-depth: 0
+      - uses: cachix/install-nix-action@v31
+        with:
+          nix_path: nixpkgs=channel:nixos-26.05
+      - name: nix flake check
+        run: nix flake check
+      - name: gitleaks (全履歴)
+        run: nix run nixpkgs#gitleaks -- git --redact --no-banner

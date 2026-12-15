@@ -1,0 +1,188 @@
+{
+  description = "Secure Boot を有効のまま shim と MOK で lanzaboote を起動するための NixOS・home-manager の部品集 (wks-01 はその使用例)";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    home-manager = {
+      url = "github:nix-community/home-manager/release-26.05";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    lanzaboote = {
+      url = "github:nix-community/lanzaboote/v1.2.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+
+  outputs =
+    inputs:
+    let
+      # 各モジュールへは specialArgs / extraSpecialArgs 経由で渡す。
+      # ユーザ名・アーキテクチャの直書きはここ 1 箇所だけにする。
+      username = "lazyhoge";
+      system = "x86_64-linux";
+      pkgs = inputs.nixpkgs.legacyPackages.${system};
+    in
+    {
+      # ------------------------------------------------------------------
+      # 部品 (他の人が import して使う)。利用者の specialArgs には頼らない。
+      # ------------------------------------------------------------------
+      nixosModules = {
+        # lanzaboote のモジュールをこの flake の input から一緒に import する包み
+        secure-boot-shim = {
+          imports = [
+            inputs.lanzaboote.nixosModules.lanzaboote
+            ./modules/nixos/hardware/secure-boot-shim.nix
+          ];
+        };
+        desktop = ./modules/nixos/desktop;
+        core = ./modules/nixos/core;
+        # 基盤から上位へ。core を先頭に置くことで、リスト型オプションで core の値が先頭に来る。
+        default = {
+          imports = [
+            inputs.self.nixosModules.core
+            inputs.self.nixosModules.secure-boot-shim
+            inputs.self.nixosModules.desktop
+          ];
+        };
+      };
+
+      homeModules = {
+        shell = ./users/lazyhoge/programs/shell.nix;
+        git = ./users/lazyhoge/programs/git.nix;
+        develop = ./users/lazyhoge/programs/develop.nix;
+        wezterm = ./users/lazyhoge/programs/wezterm.nix;
+        dev = {
+          imports = [
+            inputs.self.homeModules.shell
+            inputs.self.homeModules.git
+            inputs.self.homeModules.develop
+            inputs.self.homeModules.wezterm
+          ];
+        };
+      };
+
+      # 利用者の立場の試験。部品だけで組み、specialArgs を渡さない。実機では使わない。
+      nixosConfigurations.example = inputs.nixpkgs.lib.nixosSystem {
+        inherit system;
+        modules = [
+          inputs.self.nixosModules.default
+          {
+            networking.hostName = "example";
+            system.stateVersion = "26.05";
+
+            # ダミーの hardware (fileSystems と boot の最小限)
+            fileSystems."/" = {
+              device = "/dev/disk/by-label/nixos";
+              fsType = "ext4";
+            };
+            fileSystems."/boot/efi" = {
+              device = "/dev/disk/by-label/ESP";
+              fsType = "vfat";
+            };
+            boot.loader.efi.efiSysMountPoint = "/boot/efi";
+
+            lh = {
+              hardware.secureBootShim.enable = true;
+              desktop = {
+                audio.enable = true;
+                fcitx5.enable = true;
+                fonts.enable = true;
+                gnome.enable = true;
+              };
+            };
+
+            users.users.example-user.isNormalUser = true;
+          }
+        ];
+      };
+
+      homeConfigurations.example = inputs.home-manager.lib.homeManagerConfiguration {
+        pkgs = import inputs.nixpkgs {
+          inherit system;
+          config.allowUnfree = true;
+        };
+        modules = [
+          inputs.self.homeModules.dev
+          {
+            home = {
+              username = "example-user";
+              homeDirectory = "/home/example-user";
+              stateVersion = "26.05";
+            };
+            programs.git.settings.user = {
+              name = "Example User";
+              email = "user@example.invalid";
+            };
+          }
+        ];
+      };
+
+      # ------------------------------------------------------------------
+      # wks-01: この repo の作者の機械の例 (上の部品を使う)
+      # ------------------------------------------------------------------
+      nixosConfigurations.wks-01 = inputs.nixpkgs.lib.nixosSystem {
+        inherit system;
+        modules = [ ./hosts/wks-01 ];
+        specialArgs = {
+          inherit inputs username;
+        };
+      };
+
+      # 単独の home-manager。NixOS の switch とは別に当てる。
+      homeConfigurations.desktop = inputs.home-manager.lib.homeManagerConfiguration {
+        pkgs = import inputs.nixpkgs {
+          inherit system;
+          config.allowUnfree = true;
+        };
+        extraSpecialArgs = {
+          inherit inputs username;
+        };
+        modules = [ ./users/lazyhoge ];
+      };
+
+      checks.${system} = {
+        # toplevel の評価だけを確かめる (ビルドはしない)。
+        # drvPath の文字列から依存の記録を外し、評価した結果だけを強制する。
+        eval-wks-01 =
+          let
+            drvPath = builtins.unsafeDiscardStringContext inputs.self.nixosConfigurations.wks-01.config.system.build.toplevel.drvPath;
+          in
+          pkgs.runCommand "eval-wks-01" { } ''
+            echo ${drvPath} > $out
+          '';
+
+        eval-example =
+          let
+            drvPath = builtins.unsafeDiscardStringContext inputs.self.nixosConfigurations.example.config.system.build.toplevel.drvPath;
+          in
+          pkgs.runCommand "eval-example" { } ''
+            echo ${drvPath} > $out
+          '';
+
+        eval-home-example =
+          let
+            drvPath = builtins.unsafeDiscardStringContext inputs.self.homeConfigurations.example.activationPackage.drvPath;
+          in
+          pkgs.runCommand "eval-home-example" { } ''
+            echo ${drvPath} > $out
+          '';
+
+        eval-home-desktop =
+          let
+            drvPath = builtins.unsafeDiscardStringContext inputs.self.homeConfigurations.desktop.activationPackage.drvPath;
+          in
+          pkgs.runCommand "eval-home-desktop" { } ''
+            echo ${drvPath} > $out
+          '';
+
+        # repo の中身を走査して、秘密情報らしい文字列が無いことを確かめる。
+        gitleaks = pkgs.runCommand "gitleaks" { nativeBuildInputs = [ pkgs.gitleaks ]; } ''
+          export HOME=$TMPDIR
+          gitleaks dir --no-banner --redact --verbose ${inputs.self}
+          touch $out
+        '';
+      };
+
+      formatter.${system} = pkgs.nixfmt;
+    };
+}

@@ -1,0 +1,14 @@
+{
+  programs.wezterm = {
+    enable = true;
+    extraConfig = ''
+      -- font を省略すると CJK が fontconfig のフォールバックに落ち、繁体字のフェイスを掴むことがある。
+      -- 句読点が全角枠の中央に来るのを避けるため、日本語の字形を持つフォントを明示する。
+      config.font = wezterm.font_with_fallback {
+        'UDEV Gothic NF',
+        'Noto Sans Mono CJK JP',
+        'Noto Color Emoji',
+      }
+    '';
+  };
+}
