@@ -5,6 +5,7 @@
   inputs,
   pkgs,
   username,
+  hostname,
   ...
 }:
 {
@@ -37,7 +38,8 @@
     apps.wireshark.enable = true;
   };
 
-  networking.hostName = "wks-01";
+  # hostname は flake.nix の specialArgs から受け取る
+  networking.hostName = hostname;
 
   # ESP は /boot/efi に載せる (hardware-configuration.nix の fileSystems と揃える)
   boot.loader.efi.efiSysMountPoint = "/boot/efi";

@@ -17,8 +17,11 @@
     inputs:
     let
       # 各モジュールへは specialArgs / extraSpecialArgs 経由で渡す。
-      # ユーザ名・アーキテクチャの直書きはここ 1 箇所だけにする。
+      # ユーザ名・ホスト名・アーキテクチャの直書きはここ 1 箇所だけにする。
+      # 自分の機械で使うときは、この2行を自分の名前に書き換える
+      # (ホスト名は nixosConfigurations の名前にもなり、`nixos-rebuild --flake .#<ホスト名>` で選ぶ)。
       username = "lazyhoge";
+      hostname = "wks-01";
       system = "x86_64-linux";
       pkgs = inputs.nixpkgs.legacyPackages.${system};
     in
@@ -130,11 +133,11 @@
       # ------------------------------------------------------------------
       # wks-01: この repo の作者の機械の例 (上の部品を使う)
       # ------------------------------------------------------------------
-      nixosConfigurations.wks-01 = inputs.nixpkgs.lib.nixosSystem {
+      nixosConfigurations.${hostname} = inputs.nixpkgs.lib.nixosSystem {
         inherit system;
         modules = [ ./hosts/wks-01 ];
         specialArgs = {
-          inherit inputs username;
+          inherit inputs username hostname;
         };
       };
 
@@ -155,7 +158,9 @@
         # drvPath の文字列から依存の記録を外し、評価した結果だけを強制する。
         eval-wks-01 =
           let
-            drvPath = builtins.unsafeDiscardStringContext inputs.self.nixosConfigurations.wks-01.config.system.build.toplevel.drvPath;
+            drvPath =
+              builtins.unsafeDiscardStringContext
+                inputs.self.nixosConfigurations.${hostname}.config.system.build.toplevel.drvPath;
           in
           pkgs.runCommand "eval-wks-01" { } ''
             echo ${drvPath} > $out
@@ -195,7 +200,7 @@
             sessionHyprland =
               lib.findFirst (p: (p.pname or "") == "hyprland")
                 (throw "wks-01 の displayManager.sessionPackages に hyprland が無い")
-                inputs.self.nixosConfigurations.wks-01.config.services.displayManager.sessionPackages;
+                inputs.self.nixosConfigurations.${hostname}.config.services.displayManager.sessionPackages;
             homeHyprland =
               inputs.self.homeConfigurations.desktop.config.wayland.windowManager.hyprland.finalPackage;
             same = sessionHyprland.outPath == homeHyprland.outPath;

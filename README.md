@@ -271,8 +271,14 @@ ESP の場所は `boot.loader.efi.efiSysMountPoint` (この機械では `/boot/e
 ## 使い方
 
 ```sh
-# 1. clone する (URL は公開先のもの)
-git clone <URL> ~/.dotfile
+# 1. clone する
+git clone https://github.com/lazyhoge/dotfile-wks ~/.dotfile
+
+# 1-b. 名前を自分のものに変える。直すのは次の2か所だけ
+#   flake.nix の先頭:              username = "..."; と hostname = "...";
+#   users/lazyhoge/default.nix:    programs.git.settings.user の name と email
+#   (ディレクトリ名 hosts/wks-01・users/lazyhoge はそのままでよい)
+#   変えたファイルは git が追跡しているので、commit しなくても flake から見える
 
 # 2. 仮の hardware-configuration.nix を、機械のもので差し替える。
 #    置き換え前の OS のループマウント (snap など) が fileSystems に入っていたら消す
@@ -280,7 +286,7 @@ diff /etc/nixos/hardware-configuration.nix ~/.dotfile/hosts/wks-01/hardware-conf
 cp /etc/nixos/hardware-configuration.nix ~/.dotfile/hosts/wks-01/hardware-configuration.nix
 
 # 3. NixOS を当てる (flakes がまだ有効でなければ NIX_CONFIG="experimental-features = nix-command flakes" を付ける)
-nixos-rebuild switch --flake ~/.dotfile#wks-01 --sudo
+nixos-rebuild switch --flake ~/.dotfile#<hostname> --sudo   # <hostname> は flake.nix の hostname の値
 
 # 4. 初回の home-manager
 nix run home-manager/release-26.05 -- switch --flake ~/.dotfile#desktop
