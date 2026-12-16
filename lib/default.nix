@@ -1,49 +1,61 @@
-# 機械ごとの flake が呼ぶ組み立ての関数。flake の `lib` 出力として出す。
+# 呼ぶ側の flake が使う組み立ての関数。flake の `lib` 出力として出す。2つに分かれる。
 #
-#   outputs = inputs: inputs.strata.lib.mkMachine { self = inputs.self; ... };
+#   mkHome  ユーザの単位。home-manager の設定だけ (NixOS でも Ubuntu などでも同じ)
+#   mkHost  機械の単位。NixOS の設定 (OS とハード)。home を渡すと mkHome の出力も一緒に返す
 #
-# この repo の「標準の機械」(profiles/workstation) を、名前・hardware・git の値・
-# 追加のモジュールだけ差し替えて組む。nixpkgs・home-manager はstrata (この repo) の input を使うので、
-# 機械ごとの flake は input を strata の1つだけにできる。
+#   outputs = inputs: inputs.strata.lib.mkHome { self = inputs.self; ... };
+#   outputs = inputs: inputs.strata.lib.mkHost { self = inputs.self; ... };
+#
+# 役割 (profiles/<名前>) は名前・値を受け取らない素のモジュールで、名前・ホームディレクトリ・git の値・
+# hostName・stateVersion は、ここが小さなモジュールとして足す (specialArgs は使わない)。
+# nixpkgs・home-manager は strata (この repo) の input を使うので、呼ぶ側の flake は input を strata の1つだけにできる。
 inputs:
 let
   inherit (inputs.nixpkgs) lib;
   placeholder = "CHANGE-ME";
-in
-{
-  mkMachine =
+
+  # ひな形の CHANGE-ME が残っていたら、評価の時点で分かる文言で止める
+  guardUnset =
+    what: values: x:
+    if lib.elem placeholder values then
+      throw "flake.nix の ${what} に ${placeholder} が残っている。自分の値に書き換えてから当てる"
+    else
+      x;
+
+  # 役割の名前から、役割のモジュールを引く。null は役割なし (部品だけを読む)
+  roleModule =
+    layer: profile:
+    if profile == null then
+      inputs.self."${layer}Modules".default
+    else
+      inputs.self."${layer}Modules"."profile-${profile}"
+        or (throw "strata に ${layer} の役割 ${profile} は無い");
+
+  mkHome =
     {
       # 呼ぶ側の flake (inputs.self)。`nix run .#switch` が当てる flake を指す
       self,
       username,
-      hostname,
-      # hardware-configuration.nix のパス、または NixOS モジュール
-      hardware,
       # { name, email }
       git,
+      # 必須。既定値を持たない (strata の更新で黙って変わらないように)
+      stateVersion,
+      # 役割。null なら役割なし (modules で部品を自分で選ぶ)
+      profile ? "workstation",
+      homeDirectory ? "/home/${username}",
       system ? "x86_64-linux",
-      # 追加の NixOS モジュール・home-manager モジュール (非公開の設定はここに足す)
-      nixosModules ? [ ],
-      homeModules ? [ ],
+      # 自分の追加 (ソフト・設定・機能を切る行)
+      modules ? [ ],
     }:
     let
       pkgs = inputs.nixpkgs.legacyPackages.${system};
-
-      # ひな形の CHANGE-ME が残っていたら、評価の時点で分かる文言で止める
-      unset = lib.filter (v: v == placeholder) [
+      guard = guardUnset "username・git.name・git.email" [
         username
-        hostname
         git.name
         git.email
       ];
-      guard =
-        x:
-        if unset != [ ] then
-          throw "flake.nix の username・hostname・git.name・git.email に ${placeholder} が残っている。自分の値に書き換えてから当てる"
-        else
-          x;
 
-      mkHome =
+      mkConfig =
         hostOs:
         guard (
           inputs.home-manager.lib.homeManagerConfiguration {
@@ -51,14 +63,16 @@ in
               inherit system;
               config.allowUnfree = true;
             };
-            extraSpecialArgs = {
-              inherit inputs username git;
-            };
             modules = [
-              ../profiles/workstation/home.nix
-              { strata.hostOs = hostOs; }
+              (roleModule "home" profile)
+              {
+                strata.hostOs = hostOs;
+                home = { inherit username homeDirectory stateVersion; };
+                # git の名前とメールは利用者が決める (部品には入れない)
+                programs.git.settings.user = { inherit (git) name email; };
+              }
             ]
-            ++ homeModules;
+            ++ modules;
           }
         );
 
@@ -87,37 +101,73 @@ in
           exec home-manager switch --flake "$flake#$name" "$@"
         '';
       };
-
-      # CHANGE-ME のままなら、switch の中身を作る前に止める
-      switchProgram = guard (lib.getExe switch);
     in
     {
-      nixosConfigurations.${hostname} = guard (
-        inputs.nixpkgs.lib.nixosSystem {
-          inherit system;
-          modules = [
-            hardware
-            ../profiles/workstation/nixos.nix
-          ]
-          ++ nixosModules;
-          specialArgs = {
-            inherit inputs username hostname;
-          };
-        }
-      );
-
       # 単独の home-manager。NixOS の switch とは別に当てる。
       # 中身の部品は同じで、違いは strata.hostOs (ホストの OS) だけ。
       #   nixos: NixOS の上。 genericLinux: Ubuntu など NixOS 以外の上。
       # どちらを選ぶかは `nix run .#switch` が /etc/NIXOS で自動で決める。
       homeConfigurations = {
-        nixos = mkHome "nixos";
-        genericLinux = mkHome "genericLinux";
+        nixos = mkConfig "nixos";
+        genericLinux = mkConfig "genericLinux";
       };
 
+      # CHANGE-ME のままなら、switch の中身を作る前に止める
       apps.${system}.switch = {
         type = "app";
-        program = switchProgram;
+        program = guard (lib.getExe switch);
       };
     };
+
+  mkHost =
+    {
+      # 呼ぶ側の flake (inputs.self)
+      self,
+      hostname,
+      # hardware-configuration.nix のパス、または NixOS モジュール
+      hardware,
+      # 必須。既定値を持たない (strata の更新で黙って変わらないように)
+      stateVersion,
+      # この機械にアカウントを作るユーザ。`{ alice = { admin = true; }; bob = { }; }` (admin で wheel)
+      users,
+      # 役割。null なら役割なし
+      profile ? "workstation",
+      system ? "x86_64-linux",
+      # この機械の値と追加 (Secure Boot の shim・ESP の位置など)
+      modules ? [ ],
+      # 任意。mkHome の引数 (self・system は省く)。渡すと、同じ lock で mkHome の出力も一緒に返す。
+      # home.username は users に居ること
+      home ? null,
+    }:
+    let
+      guard = guardUnset "hostname・users のユーザ名" ([ hostname ] ++ lib.attrNames users);
+      homeUserMissing = home != null && !(users ? ${home.username});
+      checked =
+        x:
+        if homeUserMissing then
+          throw "mkHost の home.username (${home.username}) が users に居ない。users に足す (users = { ${home.username} = { }; })"
+        else
+          guard x;
+
+      outputs = {
+        nixosConfigurations.${hostname} = inputs.nixpkgs.lib.nixosSystem {
+          inherit system;
+          modules = [
+            hardware
+            (roleModule "nixos" profile)
+            {
+              networking.hostName = hostname;
+              system.stateVersion = stateVersion;
+              strata.users = users;
+            }
+          ]
+          ++ modules;
+        };
+      }
+      // lib.optionalAttrs (home != null) (mkHome ({ inherit self system; } // home));
+    in
+    lib.mapAttrs (_: checked) outputs;
+in
+{
+  inherit mkHome mkHost;
 }

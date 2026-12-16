@@ -1,22 +1,13 @@
-# 「標準の機械」の NixOS (Secure Boot 有効のまま動かす)。lib.mkMachine (lib/default.nix) が組む。
-# ホスト名・ユーザ名・hardware は mkMachine の引数で受ける (hardware は mkMachine が modules の先頭に足す)。
-# 部品 (flake.nix の nixosModules.default) を使っている。
+# 「標準の機械」の NixOS の役割。名前・値を受け取らない素のモジュールで、flake.nix の nixosModules.profile-workstation として出る。
+# 部品 (nixosModules.default) を読み、有効にする機能を並べる。
+# ホスト名・stateVersion・ユーザ・hardware・Secure Boot の shim と ESP の位置は、機械の側 (lib.mkHost) が決める。
 
+{ lib, ... }:
 {
-  inputs,
-  lib,
-  username,
-  hostname,
-  ...
-}:
-{
-  imports = [
-    inputs.self.nixosModules.default
-  ];
-
   # ------------------------------------------------------------------
   # このホストで有効にするモジュール
   # 部品は flake.nix の nixosModules (実体は features/*/nixos.nix)。core は常に有効。
+  # 利用者は `strata.<名前>.enable = false` で1つだけ切れる。
   # ------------------------------------------------------------------
   strata = {
     audio.enable = lib.mkDefault true;
@@ -31,12 +22,4 @@
   # ログイン画面で最初に選ばれているセッション (GDM は利用者が最後に選んだものを覚えるので、
   # 一度 GNOME を選ぶと次からは GNOME になる)。
   services.displayManager.defaultSession = lib.mkDefault "hyprland";
-
-  # hostname は mkMachine の specialArgs から受け取る
-  networking.hostName = hostname;
-
-  # アカウントは strata.users (features/core/nixos/users.nix) が作る。username は mkMachine の specialArgs から受け取る
-  strata.users.${username}.admin = true;
-
-  system.stateVersion = "26.05";
 }

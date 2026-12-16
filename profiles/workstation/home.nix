@@ -1,23 +1,9 @@
-# 「標準の機械」の home-manager (部品 homeModules.default を読み、有効にする機能を並べる)。lib.mkMachine (lib/default.nix) が組む
+# 「標準の機械」の home-manager の役割。名前・値を受け取らない素のモジュールで、flake.nix の homeModules.profile-workstation として出る。
+# 部品 (homeModules.default) を読み、有効にする機能を並べる。
+# ユーザ名・ホームディレクトリ・stateVersion・git の名前とメールは、ユーザの側 (lib.mkHome) が決める。
 
+{ config, lib, ... }:
 {
-  config,
-  inputs,
-  lib,
-  username,
-  git,
-  ...
-}:
-{
-  imports = [ inputs.self.homeModules.default ];
-
-  # username は mkMachine の extraSpecialArgs から受け取る
-  home = {
-    inherit username;
-    homeDirectory = "/home/${username}";
-    stateVersion = "26.05";
-  };
-
   # 有効にする機能。利用者は `strata.<機能>.enable = false` で1つだけ切れる。
   strata = {
     shell.enable = lib.mkDefault true;
@@ -31,11 +17,6 @@
     hyprland.enable = lib.mkDefault true;
     # fcitx5 は home-manager 側に置く (試し)。NixOS 側 strata.fcitx5 とはどちらか一方だけ有効にする。
     fcitx5.enable = lib.mkDefault true;
-  };
-
-  # git の名前とメールは mkMachine の引数 git から受ける (部品の git.nix には入れない)
-  programs.git.settings.user = {
-    inherit (git) name email;
   };
 
   # git の署名鍵 (この機械で `ssh-keygen -t ed25519` して作る。README の「ssh と git の署名」)。
