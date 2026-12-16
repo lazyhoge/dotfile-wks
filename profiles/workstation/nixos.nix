@@ -6,7 +6,6 @@
   config,
   inputs,
   lib,
-  pkgs,
   username,
   hostname,
   ...
@@ -53,19 +52,8 @@
   # ESP は /boot/efi に載せる (hardware-configuration.nix の fileSystems と揃える)
   boot.loader.efi.efiSysMountPoint = "/boot/efi";
 
-  # home-manager 側の zsh の設定に要る
-  programs.zsh.enable = true;
-
-  # username は mkMachine の specialArgs から受け取る
-  users.users.${username} = {
-    isNormalUser = true;
-    extraGroups = [
-      "wheel"
-      "networkmanager"
-      "wireshark" # パケットを取る権限 (strata.wireshark)
-    ];
-    shell = pkgs.zsh;
-  };
+  # アカウントは strata.users (features/core/nixos/users.nix) が作る。username は mkMachine の specialArgs から受け取る
+  strata.users.${username}.admin = true;
 
   system.stateVersion = "26.05";
 }

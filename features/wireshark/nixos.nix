@@ -21,6 +21,10 @@ in
     };
 
     # 取る権限は wireshark グループの利用者だけに与える。
-    # グループへの追加は利用者の側 (profiles/<名前>/nixos.nix の users.users.<name>.extraGroups) で行う。
+    # strata.users (この機械にアカウントを作るユーザ) の全員をグループに入れる。
+    # strata.users を使わない機械は、users.users.<name>.extraGroups = [ "wireshark" ] で入れる。
+    users.users = lib.genAttrs (lib.attrNames config.strata.users) (_: {
+      extraGroups = [ "wireshark" ];
+    });
   };
 }
