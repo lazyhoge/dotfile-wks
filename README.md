@@ -2,6 +2,7 @@
 
 他の人が使える部品 (NixOS・home-manager のモジュール) と、それを使った「標準の機械」(profiles/workstation) を出す、公開の repo (strata) です。
 自分の flake で、この repo を input で読み、ユーザの単位 (`lib.mkHome`) と機械の単位 (`lib.mkHost`) で組んで使います (「使い方」)。部品だけを使うなら「部品として使う」を見てください。
+なぜこの形なのか (層の分け方・層の間の約束・捨てた案) は [docs/design.md](docs/design.md)、壊す変更は [CHANGELOG.md](CHANGELOG.md) にあります。
 
 **Secure Boot を有効にしたまま**、
 Ubuntu の shim と MOK (Machine Owner Key) を経由して [lanzaboote](https://github.com/nix-community/lanzaboote) を起動します。
@@ -222,7 +223,9 @@ nix run ~/.dotfile#switch   # (自分の flake) allowed_signers が鍵から作�
 `.envrc` に `use flake` と書いて `direnv allow` します。
 `homeModules.desktop-apps` の VS Code には direnv の拡張 (`mkhl.direnv`) も入ります。端末の道具として ripgrep・fd・bat・jq・btop・gh・zoxide (zsh に組み込み)・neovim (`EDITOR`、`vi`・`vim` の別名) も入ります。drawio と remmina も入り、Wireshark は NixOS の `strata.wireshark` で入れます。
 
-### 試験
+### 評価の検査 (`nix flake check`)
+
+画面つきの VM の試験と、実機で打つ判定は、下の「試験」の節にあります。ここは評価の検査だけです。
 
 `nix flake check` は、`lib.mkHome`・`lib.mkHost` を別の値 (alice) で呼んだ評価 (`eval-mkhome`・`eval-mkhost-*`。値の反映・Secure Boot の shim を使わない機械・users のグループ・`home.username` が `users` に居ないときの停止・CHANGE-ME の停止) と、部品だけで組んだ `nixosConfigurations.parts-only` と `homeConfigurations.parts-only`
 (`specialArgs` なし、ダミーの hardware と仮のユーザ) の評価を通します。実機では使いません。
@@ -273,6 +276,8 @@ templates/home/                            ユーザの flake のひな形 (flak
 templates/host/                            機械の flake のひな形 (flake.nix・hardware-configuration.nix)
 profiles/workstation/                      標準の役割 (nixos.nix・home.nix。strata.* の有効化・署名の鍵)。名前・値を受け取らない素のモジュール。名前・hardware・git・shim は mkHome・mkHost の側
 features/<機能>/                           機能ごとの部品。nixos.nix・home.nix・shared.nix (NixOS と home-manager が同じ値を読む定義)。core/nixos/ は全ホスト共通の設定
+docs/design.md                             設計 (決定と理由・捨てた案・名前の規則・試験の層)
+CHANGELOG.md                               変更履歴 (壊す変更)
 tests/fixtures/hardware-configuration.nix  flake.nix の評価用の機械が使う仮の hardware
 tests/session/verify.sh                    ログインした Hyprland のセッションを項目ごとに判定する (apps.verify-session。2つの VM の試験と実機が共有)
 tests/nixos-session.nix                    NixOS の VM 試験 (packages.test-nixos-session)
