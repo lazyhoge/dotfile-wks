@@ -193,13 +193,13 @@ nix run ~/.dotfile#switch   # (機械ごとの flake) allowed_signers が鍵か�
 
 ### 試験
 
-`nix flake check` は、`lib.mkMachine` を別の値 (alice) で呼んだ評価 (`eval-machine-template`。機械ごとの flake の確かめ) と、部品だけで組んだ `nixosConfigurations.example` と `homeConfigurations.example`
+`nix flake check` は、`lib.mkMachine` を別の値 (alice) で呼んだ評価 (`eval-machine-template`。機械ごとの flake の確かめ) と、部品だけで組んだ `nixosConfigurations.parts-only` と `homeConfigurations.parts-only`
 (`specialArgs` なし、ダミーの hardware と仮のユーザ) の評価を通します。実機では使いません。
 
 ## 標準の機械 (profiles/workstation)
 
 以降は、上の部品を使った「標準の機械」の設定と、その手順です。`lib.mkMachine` が、名前・hardware・git の値を差し替えて組みます。
-この repo の `flake.nix` が持つ既定の名前 (lazyhoge / wks-01)・仮の hardware・仮の git の値は、評価の試験と見本のためのものです (実機の値ではありません)。
+この repo の `flake.nix` が持つ名前 (example-user / example-host)・仮の hardware (`tests/fixtures/`)・仮の git の値は、評価の試験のためのものです (実機の値ではありません)。
 自分の機械の値は、機械ごとの flake に書きます (「使い方」)。
 
 ## 鎖
@@ -234,7 +234,7 @@ MOK に登録する鍵は、lanzaboote の `pkiBundle` の db 鍵 (`/var/lib/sbc
 ## 構造
 
 ```
-flake.nix                                  nixosModules / homeModules (部品) / lib / templates / nixosConfigurations.{<hostname>,example} / homeConfigurations.{nixos,genericLinux,example} / apps.switch / checks
+flake.nix                                  nixosModules / homeModules (部品) / lib / templates / nixosConfigurations.{<hostname>,parts-only} / homeConfigurations.{nixos,genericLinux,parts-only} / apps.switch / checks
 lib/default.nix                             lib.mkMachine (機械ごとの flake が呼ぶ組み立ての関数)
 templates/machine/                         機械ごとの flake のひな形 (flake.nix・hardware-configuration.nix)
 profiles/workstation/                      標準の機械 (nixos.nix・home.nix。strata.* の有効化・ユーザ・署名の鍵)。名前と hardware・git は mkMachine の引数
@@ -344,15 +344,6 @@ nix run .#switch
 
 返り値は `nixosConfigurations.<hostname>`・`homeConfigurations.{nixos,genericLinux}`・`apps.<system>.switch` です。
 中身は、この repo の「標準の機械」(`profiles/workstation`) です。
-
-### 「clone して書き換える」形からの移り方
-
-以前の使い方 (この repo を clone して `flake.nix` の先頭や `profiles/workstation/home.nix` を書き換える) は、移るまで動き続けます。移るには:
-
-1. 今の clone を別名に退ける (`mv ~/.dotfile ~/.dotfile-old`)
-2. 上の「新しい機械」の 1〜3 を行う。hardware は `~/.dotfile-old/tests/fixtures/hardware-configuration.nix` を写せる
-3. 4・5 を行い、動くことを確かめる
-4. `rm -rf ~/.dotfile-old`
 
 ### 入口の選び方 (`nix run .#switch`)
 

@@ -16,12 +16,11 @@
   outputs =
     inputs:
     let
-      # この repo 自身の既定の名前 (評価の試験と見本のため)。自分の機械は、機械ごとの flake
-      # (templates.machine) で、これらの代わりに自分の値を lib.mkMachine へ渡す (README の「使い方」)。
-      # 移行が済むまでの間、この repo を clone して、この2行を書き換える従来の使い方も動く
-      # (ホスト名は nixosConfigurations の名前にもなり、`nixos-rebuild --flake .#<ホスト名>` で選ぶ)。
-      username = "lazyhoge";
-      hostname = "wks-01";
+      # この repo 自身の評価の試験のための仮の名前。自分の機械は、機械ごとの flake
+      # (templates.machine) で、自分の値を lib.mkMachine へ渡す (README の「使い方」)。
+      # ホスト名は nixosConfigurations の名前にもなり、`nixos-rebuild --flake .#<ホスト名>` で選ぶ。
+      username = "example-user";
+      hostname = "example-host";
       system = "x86_64-linux";
       pkgs = inputs.nixpkgs.legacyPackages.${system};
 
@@ -31,19 +30,19 @@
         self = inputs.self;
         inherit username hostname system;
         git = {
-          name = "lazyhoge";
-          email = "lazyhoge@users.noreply.github.com";
+          name = "Example User";
+          email = "user@example.invalid";
         };
         hardware = ./tests/fixtures/hardware-configuration.nix;
       };
 
       # 利用者の立場の試験。部品だけで組み、specialArgs を渡さない。実機では使わない。
-      exampleNixos = inputs.nixpkgs.lib.nixosSystem {
+      partsOnlyNixos = inputs.nixpkgs.lib.nixosSystem {
         inherit system;
         modules = [
           inputs.self.nixosModules.default
           {
-            networking.hostName = "example";
+            networking.hostName = "parts-only";
             system.stateVersion = "26.05";
 
             # ダミーの hardware (fileSystems と boot の最小限)
@@ -72,7 +71,7 @@
         ];
       };
 
-      exampleHome = inputs.home-manager.lib.homeManagerConfiguration {
+      partsOnlyHome = inputs.home-manager.lib.homeManagerConfiguration {
         pkgs = import inputs.nixpkgs {
           inherit system;
           config.allowUnfree = true;
@@ -187,10 +186,10 @@
       # nixosConfigurations.<hostname>・homeConfigurations.{nixos,genericLinux}・apps.switch は lib.mkMachine が返す。
       # ------------------------------------------------------------------
       nixosConfigurations = machine.nixosConfigurations // {
-        example = exampleNixos;
+        parts-only = partsOnlyNixos;
       };
       homeConfigurations = machine.homeConfigurations // {
-        example = exampleHome;
+        parts-only = partsOnlyHome;
       };
       apps = machine.apps;
 
@@ -207,19 +206,19 @@
             echo ${drvPath} > $out
           '';
 
-        eval-example =
+        eval-parts-only =
           let
-            drvPath = builtins.unsafeDiscardStringContext inputs.self.nixosConfigurations.example.config.system.build.toplevel.drvPath;
+            drvPath = builtins.unsafeDiscardStringContext inputs.self.nixosConfigurations.parts-only.config.system.build.toplevel.drvPath;
           in
-          pkgs.runCommand "eval-example" { } ''
+          pkgs.runCommand "eval-parts-only" { } ''
             echo ${drvPath} > $out
           '';
 
-        eval-home-example =
+        eval-home-parts-only =
           let
-            drvPath = builtins.unsafeDiscardStringContext inputs.self.homeConfigurations.example.activationPackage.drvPath;
+            drvPath = builtins.unsafeDiscardStringContext inputs.self.homeConfigurations.parts-only.activationPackage.drvPath;
           in
-          pkgs.runCommand "eval-home-example" { } ''
+          pkgs.runCommand "eval-home-parts-only" { } ''
             echo ${drvPath} > $out
           '';
 
