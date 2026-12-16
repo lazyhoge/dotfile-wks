@@ -303,6 +303,9 @@
       };
       apps = machine.apps;
 
+      # VM の試験 (重いので nix flake check では走らせない。打ち方は README の「試験」)
+      packages.${system}.test-nixos-session = import ./tests/nixos-session.nix { inherit inputs pkgs; };
+
       checks.${system} = {
         # toplevel の評価だけを確かめる (ビルドはしない)。
         # drvPath の文字列から依存の記録を外し、評価した結果だけを強制する。
