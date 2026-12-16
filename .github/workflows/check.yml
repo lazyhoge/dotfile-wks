@@ -19,26 +19,25 @@ jobs:
         run: nix flake check
       - name: gitleaks (全履歴)
         run: nix run nixpkgs#gitleaks -- git --redact --no-banner
-      - name: ひな形から機械ごとの flake を作り、Ubuntu の上に実際に当てる
+      - name: templates.home から flake を作り、Ubuntu の上に実際に当てる
         run: |
           set -euo pipefail
           # systemd のユーザセッションが無い runner でも、home-manager が止まらないための指定
           export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/xdg-runtime-$USER}"
           mkdir -p -m 700 "$XDG_RUNTIME_DIR"
 
-          # templates.machine から作り、値を runner の実ユーザに埋める (git に入れない path の flake のまま使う)
-          dir="$(mktemp -d)/machine"
+          # templates.home から作り、値を runner の実ユーザに埋める (git に入れない path の flake のまま使う)
+          dir="$(mktemp -d)/home"
           mkdir -p "$dir"
           cd "$dir"
-          nix flake init -t "path:$GITHUB_WORKSPACE#machine"
+          nix flake init -t "path:$GITHUB_WORKSPACE#home"
           sed -i \
             -e "s/username = \"CHANGE-ME\"/username = \"$USER\"/" \
-            -e 's/hostname = "CHANGE-ME"/hostname = "ci-box"/' \
             -e 's/name = "CHANGE-ME"/name = "CI"/' \
             -e 's/email = "CHANGE-ME"/email = "ci@example.invalid"/' \
             flake.nix
-          # コメントにも CHANGE-ME の語があるので、値 (引用符つき) だけを見る
-          if grep -q '"CHANGE-ME"' flake.nix; then echo "CHANGE-ME が残っている" >&2; exit 1; fi
+          # コメントの行を除いて、CHANGE-ME が残っていないこと
+          if grep -qE '^[^#]*CHANGE-ME' flake.nix; then echo "CHANGE-ME が残っている" >&2; exit 1; fi
 
           # strata は checkout した木にする (lock に残るので、switch が評価し直しても同じ strata になる)
           nix flake lock --override-input strata "path:$GITHUB_WORKSPACE"
@@ -54,3 +53,25 @@ jobs:
           # 当たった結果を確かめる
           test "$(git config --global user.name)" = "CI"
           test -e "$HOME/.local/state/nix/profiles/home-manager"
+      - name: templates.host から flake を作り、NixOS の toplevel の評価までを確かめる
+        run: |
+          set -euo pipefail
+
+          # templates.host から作り、値を埋める
+          dir="$(mktemp -d)/host"
+          mkdir -p "$dir"
+          cd "$dir"
+          nix flake init -t "path:$GITHUB_WORKSPACE#host"
+          sed -i \
+            -e 's/hostname = "CHANGE-ME"/hostname = "ci-box"/' \
+            -e 's/^\( *\)CHANGE-ME = {/\1ci = {/' \
+            flake.nix
+          # コメントの行を除いて、CHANGE-ME が残っていないこと
+          if grep -qE '^[^#]*CHANGE-ME' flake.nix; then echo "CHANGE-ME が残っている" >&2; exit 1; fi
+
+          # ひな形の hardware-configuration.nix は、写すまで評価を止める仮のもの。試験用の hardware に置き換える
+          cp "$GITHUB_WORKSPACE/tests/fixtures/hardware-configuration.nix" hardware-configuration.nix
+          nix flake lock --override-input strata "path:$GITHUB_WORKSPACE"
+
+          # toplevel の評価 (assertions を含む) が通ること
+          nix eval --raw ".#nixosConfigurations.ci-box.config.system.build.toplevel.drvPath"
