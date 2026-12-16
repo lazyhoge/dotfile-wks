@@ -301,7 +301,36 @@
       homeConfigurations = machine.homeConfigurations // {
         parts-only = partsOnlyHome;
       };
-      apps = machine.apps;
+      apps = machine.apps // {
+        ${system} = machine.apps.${system} // {
+          # Ubuntu の VM で README の手順をなぞる試験 (手元で打つ。CI には入れない。tests/ubuntu-vm/run.sh)
+          test-ubuntu-vm = {
+            type = "app";
+            program = pkgs.lib.getExe (
+              pkgs.writeShellApplication {
+                name = "strata-test-ubuntu-vm";
+                runtimeInputs = with pkgs; [
+                  qemu_kvm
+                  cloud-utils
+                  cdrkit
+                  openssh
+                  imagemagick
+                  socat
+                  curl
+                  git
+                  gnutar
+                  coreutils
+                  findutils
+                  gnugrep
+                  gnused
+                  procps
+                ];
+                text = ''exec bash ${./tests/ubuntu-vm/run.sh} "$@"'';
+              }
+            );
+          };
+        };
+      };
 
       # VM の試験 (重いので nix flake check では走らせない。打ち方は README の「試験」)
       packages.${system}.test-nixos-session = import ./tests/nixos-session.nix { inherit inputs pkgs; };
