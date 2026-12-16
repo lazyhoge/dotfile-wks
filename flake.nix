@@ -204,11 +204,15 @@
       lib = import ./lib inputs;
 
       templates = {
-        machine = {
-          path = ./templates/machine;
-          description = "機械ごとの flake (strata を読み、名前・hardware・追加のモジュールだけを持つ)";
+        home = {
+          path = ./templates/home;
+          description = "ユーザの flake (home-manager だけ。Ubuntu などでも NixOS でも同じ。名前と追加のモジュールだけを持つ)";
         };
-        default = inputs.self.templates.machine;
+        host = {
+          path = ./templates/host;
+          description = "機械の flake (NixOS。ホスト名・hardware・ユーザ・追加のモジュールを持つ)";
+        };
+        default = inputs.self.templates.home;
       };
 
       # ------------------------------------------------------------------
