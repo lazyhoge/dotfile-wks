@@ -7,6 +7,7 @@
 
 {
   imports = [
+    ../../host-os/requirements.nix
     ./rofi
     ./waybar
     ./cursor.nix
@@ -26,6 +27,10 @@
   options.strata.hyprland.enable = lib.mkEnableOption "Hyprland のデスクトップ (waybar・rofi・mako・テーマなど。ブラウザ・端末・フォントは別の機能)";
 
   config = lib.mkIf config.strata.hyprland.enable {
+    # ログイン画面の項目 (strata-hyprland) は、root でしか置けない。OS の側が用意する
+    # (NixOS: strata.hyprland.enable。NixOS 以外: sudo strata-setup-host)。
+    strata.hostRequirements = [ "hyprland" ];
+
     # Hyprland 本体・portal (xdg-desktop-portal-hyprland) は home-manager が入れる。
     # ログイン画面の項目は版を持たず、home の現在の世代のこの Hyprland を起動する。上書きしても OS の側と食い違わないが、
     # portal・プラグインは同じ Hyprland の版に揃える (finalPackage・finalPortalPackage を使う)。

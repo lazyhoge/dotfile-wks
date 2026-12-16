@@ -21,6 +21,11 @@ let
   '';
 in
 {
+  imports = [
+    ./requirements.nix
+    ./setup-host.nix
+  ];
+
   options.strata.hostOs = lib.mkOption {
     type = lib.types.enum [
       "nixos"

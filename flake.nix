@@ -519,6 +519,37 @@
               cp "$f" $out
             '';
 
+        # strata-setup-host (NixOS 以外の OS の側の用意) を、置き先を一時ディレクトリに差し替えて走らせる。
+        # 項目と印ができ、2回走らせても結果が同じ。
+        setup-host =
+          pkgs.runCommand "setup-host"
+            {
+              nativeBuildInputs = [ pkgs.jq ];
+              script = homeLib.getExe inputs.self.homeConfigurations.genericLinux.config.strata.setupHost;
+            }
+            ''
+              export STRATA_SETUP_UNPRIVILEGED=1
+              export STRATA_SESSIONS_DIR=$TMPDIR/usr-local/share/wayland-sessions
+              export STRATA_HOST_STAMP=$TMPDIR/etc/strata/host.json
+              "$script"
+              entry=$STRATA_SESSIONS_DIR/strata-hyprland.desktop
+              test -f "$entry"
+              grep -q '^DesktopNames=Hyprland$' "$entry"
+              if grep -q /nix/store "$entry"; then echo "項目が store のパスを含む" >&2; exit 1; fi
+              test "$(jq -r '.contract' "$STRATA_HOST_STAMP")" = 1
+              test "$(jq -r '.features | join(",")' "$STRATA_HOST_STAMP")" = hyprland
+              sha256sum "$entry" "$STRATA_HOST_STAMP" > first.sum
+              "$script"
+              sha256sum "$entry" "$STRATA_HOST_STAMP" > second.sum
+              diff first.sum second.sum
+              # root でないときは、root の確認で止まる
+              if env -u STRATA_SETUP_UNPRIVILEGED "$script" 2> err.log; then
+                echo "root でないのに通った" >&2; exit 1
+              fi
+              grep -q sudo err.log
+              touch $out
+            '';
+
         # 全部の機能を無効にした home (homeModules.default だけ) が評価でき、機能のパッケージが入っていない。
         feature-all-disabled =
           let
