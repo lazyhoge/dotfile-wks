@@ -68,7 +68,7 @@ firmware の鍵を触れない機械 (BIOS の管理者パスワードが分か�
             useGlobalPkgs = true;
             useUserPackages = true;
             users.alice = {
-              imports = [ dotfile-wks.homeModules.dev ];
+              imports = [ dotfile-wks.homeModules.shell dotfile-wks.homeModules.git dotfile-wks.homeModules.devtools ];
               home.stateVersion = "26.05";
               # git の名前とメールは利用者が決める (部品は入れない)
               programs.git.settings.user = {
@@ -84,8 +84,8 @@ firmware の鍵を触れない機械 (BIOS の管理者パスワードが分か�
 }
 ```
 
-単独の home-manager (`homeManagerConfiguration`) で使うなら、`modules = [ dotfile-wks.homeModules.dev { ... } ]` とします。
-VS Code (`homeModules.develop`) は unfree なので、`pkgs` を `config.allowUnfree = true` で作るか、
+単独の home-manager (`homeManagerConfiguration`) で使うなら、`modules = [ dotfile-wks.homeModules.devtools { ... } ]` とします。
+VS Code (`homeModules.desktop-apps`) は unfree なので、`pkgs` を `config.allowUnfree = true` で作るか、
 NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してください (`nixosModules.core` は `allowUnfree` を既定で許可します)。
 
 ### NixOS の部品
@@ -130,14 +130,14 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 | `homeModules.shell` | zsh (補完・色付け・履歴検索)・fzf・eza・starship |
 | `homeModules.git` | `programs.git` の共通の設定。**名前とメールは含まない** (利用者が `programs.git.settings.user` で設定)。`strata.git.signingKey` に公開鍵のパスを入れると SSH 署名を有効にする (既定は署名しない) |
 | `homeModules.ssh` | `programs.ssh` の共通の設定 (`AddKeysToAgent`・github.com のみ)。agent は GNOME の gcr-ssh-agent を使い、`SSH_AUTH_SOCK` を zsh にも届ける |
-| `homeModules.develop` | VS Code と拡張 (direnv を含む)・direnv (nix-direnv)・glab・drawio・remmina・端末の道具 (ripgrep・fd・bat・jq・btop・gh・zoxide)・neovim (`EDITOR`・`vi`・`vim`)。wireshark は NixOS 側 (`strata.wireshark`) |
+| `homeModules.devtools` | direnv (nix-direnv)・glab・端末の道具 (ripgrep・fd・bat・jq・btop・gh・zoxide)・neovim (`EDITOR`・`vi`・`vim`)。デスクトップには依存しない |
+| `homeModules.desktop-apps` | 画面のアプリ。VS Code と拡張 (direnv を含む)・drawio・remmina。wireshark は NixOS 側 (`strata.wireshark`) |
 | `homeModules.wezterm` | WezTerm (日本語フォント) |
 | `homeModules.hyprland` | Hyprland のデスクトップ一式 (waybar・rofi・mako・cliphist・udiskie・カーソル・テーマ・portal・fcitx5 の宣言との照合) |
 | `homeModules.browser` | Vivaldi (Wayland ネイティブ・fcitx5 で日本語入力。unfree) |
 | `homeModules.host-os` | `strata.hostOs` (`nixos` か `generic`)。`generic` (Ubuntu など NixOS 以外) では `targets.genericLinux` と GPU の設定を有効にし、どちらでも、`strata.hostOs` と実際の OS が食い違うと activation で止める |
 | `homeModules.fonts` | フォント (Noto CJK + UDEV Gothic) と既定のフォント。一覧は NixOS の `strata.fonts` と共通 (`features/fonts/shared.nix`) |
 | `homeModules.fcitx5` | `strata.fcitx5.enable`。fcitx5 + mozc を home-manager 側に置く。NixOS の `strata.fcitx5` とはどちらか一方だけ有効にする |
-| `homeModules.dev` | shell・git・ssh・develop・wezterm をまとめたもの (デスクトップには依存しない。hyprland・browser は含まない) |
 
 ### Hyprland
 
@@ -187,9 +187,9 @@ nix run ~/.dotfile#switch   # (機械ごとの flake) allowed_signers が鍵か�
 
 ### direnv・glab・端末の道具
 
-`homeModules.develop` は direnv (nix-direnv 付き。zsh への組み込みは home-manager の既定) と glab (GitLab の CLI) を入れます。
+`homeModules.devtools` は direnv (nix-direnv 付き。zsh への組み込みは home-manager の既定) と glab (GitLab の CLI) を入れます。
 `.envrc` に `use flake` と書いて `direnv allow` します。
-VS Code には direnv の拡張 (`mkhl.direnv`) も入ります。端末の道具として ripgrep・fd・bat・jq・btop・gh・zoxide (zsh に組み込み)・neovim (`EDITOR`、`vi`・`vim` の別名) も入ります。drawio と remmina も入り、Wireshark は NixOS の `strata.wireshark` で入れます。
+`homeModules.desktop-apps` の VS Code には direnv の拡張 (`mkhl.direnv`) も入ります。端末の道具として ripgrep・fd・bat・jq・btop・gh・zoxide (zsh に組み込み)・neovim (`EDITOR`、`vi`・`vim` の別名) も入ります。drawio と remmina も入り、Wireshark は NixOS の `strata.wireshark` で入れます。
 
 ### 試験
 

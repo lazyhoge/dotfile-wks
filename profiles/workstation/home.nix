@@ -1,4 +1,4 @@
-# 「標準の機械」の home-manager (部品 homeModules.dev などを使う)。lib.mkMachine (lib/default.nix) が組む
+# 「標準の機械」の home-manager (部品 homeModules.* を1つずつ読む)。lib.mkMachine (lib/default.nix) が組む
 
 {
   config,
@@ -9,7 +9,13 @@
 }:
 {
   imports = [
-    inputs.self.homeModules.dev
+    inputs.self.homeModules.shell
+    inputs.self.homeModules.git
+    inputs.self.homeModules.ssh
+    # desktop-apps を devtools より先に書く (包みを通した部品は読む順の逆に並び、home.packages の並びが変わらない)
+    inputs.self.homeModules.desktop-apps
+    inputs.self.homeModules.devtools
+    inputs.self.homeModules.wezterm
     inputs.self.homeModules.hyprland
     inputs.self.homeModules.host-os
     inputs.self.homeModules.browser

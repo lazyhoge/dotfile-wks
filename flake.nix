@@ -78,7 +78,12 @@
           config.allowUnfree = true;
         };
         modules = [
-          inputs.self.homeModules.dev
+          inputs.self.homeModules.shell
+          inputs.self.homeModules.git
+          inputs.self.homeModules.ssh
+          inputs.self.homeModules.desktop-apps
+          inputs.self.homeModules.devtools
+          inputs.self.homeModules.wezterm
           inputs.self.homeModules.hyprland
           inputs.self.homeModules.browser
           inputs.self.homeModules.host-os
@@ -161,22 +166,20 @@
         shell = ./features/shell/home.nix;
         git = ./features/git/home.nix;
         ssh = ./features/ssh/home.nix;
-        develop = ./features/develop/home.nix;
+        # devtools・desktop-apps は包みを通して出す。home.packages の並びを develop だった頃から変えないため
+        # (並びが変わると home-manager-path の中身の順が変わる)。包みを通した部品は、読む側の並びの逆順で並ぶ。
+        devtools = {
+          imports = [ ./features/devtools/home.nix ];
+        };
+        desktop-apps = {
+          imports = [ ./features/desktop-apps/home.nix ];
+        };
         wezterm = ./features/wezterm/home.nix;
         browser = ./features/browser/home.nix;
         host-os = ./features/host-os/home.nix;
         fonts = ./features/fonts/home.nix;
         fcitx5 = ./features/fcitx5/home.nix;
         hyprland = ./features/hyprland/home;
-        dev = {
-          imports = [
-            inputs.self.homeModules.shell
-            inputs.self.homeModules.git
-            inputs.self.homeModules.ssh
-            inputs.self.homeModules.develop
-            inputs.self.homeModules.wezterm
-          ];
-        };
       };
 
       # ------------------------------------------------------------------
