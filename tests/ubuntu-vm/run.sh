@@ -115,7 +115,7 @@ shot() {
     sshc 'bash -s' > /dev/null 2>&1 <<'SH'
 . /etc/profile.d/nix.sh
 export XDG_RUNTIME_DIR=/run/user/$(id -u) WAYLAND_DISPLAY=wayland-1
-$(nix build --no-link --print-out-paths nixpkgs#grim)/bin/grim /tmp/shot.png
+$(nix build --no-link --print-out-paths --inputs-from "path:$HOME/strata-src" nixpkgs#grim)/bin/grim /tmp/shot.png
 SH
     sshc 'cat /tmp/shot.png' > "$out" 2>/dev/null
   else
@@ -253,7 +253,7 @@ sleep 15
 say "判定 (tests/session/verify.sh)"
 sshc 'bash -s' > "$work/wtype-path" 2>/dev/null <<'SH'
 . /etc/profile.d/nix.sh
-nix build --no-link --print-out-paths nixpkgs#wtype
+nix build --no-link --print-out-paths --inputs-from "path:$HOME/strata-src" nixpkgs#wtype
 SH
 wtype_dir="$(tail -1 "$work/wtype-path")"
 sshc "WTYPE=$wtype_dir/bin/wtype bash \$HOME/strata-src/tests/session/verify.sh" > "$last/verify.log" 2>&1
