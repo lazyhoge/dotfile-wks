@@ -80,8 +80,8 @@
           inputs.self.homeModules.shell
           inputs.self.homeModules.git
           inputs.self.homeModules.ssh
-          inputs.self.homeModules.desktop-apps
           inputs.self.homeModules.devtools
+          inputs.self.homeModules.desktop-apps
           inputs.self.homeModules.wezterm
           inputs.self.homeModules.hyprland
           inputs.self.homeModules.browser
@@ -125,27 +125,13 @@
             ./features/secure-boot-shim/nixos.nix
           ];
         };
-        # 機能の部品は包み ({ imports = [ ... ]; }) を通して出す。包みを通すと読み込みの深さが
-        # secure-boot-shim と揃い、リスト型の option の並び (生成物の中身の順) が変わらない。
         core = ./features/core/nixos;
-        audio = {
-          imports = [ ./features/audio/nixos.nix ];
-        };
-        fcitx5 = {
-          imports = [ ./features/fcitx5/nixos.nix ];
-        };
-        fonts = {
-          imports = [ ./features/fonts/nixos.nix ];
-        };
-        gnome = {
-          imports = [ ./features/gnome/nixos.nix ];
-        };
-        hyprland = {
-          imports = [ ./features/hyprland/nixos.nix ];
-        };
-        wireshark = {
-          imports = [ ./features/wireshark/nixos.nix ];
-        };
+        audio = ./features/audio/nixos.nix;
+        fcitx5 = ./features/fcitx5/nixos.nix;
+        fonts = ./features/fonts/nixos.nix;
+        gnome = ./features/gnome/nixos.nix;
+        hyprland = ./features/hyprland/nixos.nix;
+        wireshark = ./features/wireshark/nixos.nix;
         # 基盤から上位へ。core を先頭に置くことで、リスト型オプションで core の値が先頭に来る。
         default = {
           imports = [
@@ -165,14 +151,8 @@
         shell = ./features/shell/home.nix;
         git = ./features/git/home.nix;
         ssh = ./features/ssh/home.nix;
-        # devtools・desktop-apps は包みを通して出す。home.packages の並びを develop だった頃から変えないため
-        # (並びが変わると home-manager-path の中身の順が変わる)。包みを通した部品は、読む側の並びの逆順で並ぶ。
-        devtools = {
-          imports = [ ./features/devtools/home.nix ];
-        };
-        desktop-apps = {
-          imports = [ ./features/desktop-apps/home.nix ];
-        };
+        devtools = ./features/devtools/home.nix;
+        desktop-apps = ./features/desktop-apps/home.nix;
         wezterm = ./features/wezterm/home.nix;
         browser = ./features/browser/home.nix;
         host-os = ./features/host-os/home.nix;
