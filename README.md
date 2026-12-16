@@ -1,7 +1,7 @@
 # strata
 
 他の人が使える部品 (NixOS・home-manager のモジュール) と、それを使った「標準の機械」(profiles/workstation) を出す、公開の repo (strata) です。
-自分の機械では、この repo を input で読む小さな flake を作って使います (「使い方」)。部品だけを使うなら「部品として使う」を見てください。
+自分の flake で、この repo を input で読み、ユーザの単位 (`lib.mkHome`) と機械の単位 (`lib.mkHost`) で組んで使います (「使い方」)。部品だけを使うなら「部品として使う」を見てください。
 
 **Secure Boot を有効にしたまま**、
 Ubuntu の shim と MOK (Machine Owner Key) を経由して [lanzaboote](https://github.com/nix-community/lanzaboote) を起動します。
@@ -102,11 +102,12 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 | `nixosModules.secure-boot-shim` | `strata.secureBootShim` と、この flake の input の lanzaboote のモジュール |
 | `nixosModules.{audio,fcitx5,fonts,gnome,hyprland}` | `strata.<名前>` (PipeWire・fcitx5 + mozc・フォント・GNOME + GDM・Hyprland のログイン画面の項目) |
 | `nixosModules.wireshark` | `strata.wireshark` (Wireshark とパケットを取る権限) |
-| `nixosModules.core` | locale (日本語)・タイムゾーン (Asia/Tokyo)・gc・NetworkManager・flakes の有効化 |
+| `nixosModules.core` | locale (日本語)・タイムゾーン (Asia/Tokyo)・gc・NetworkManager・flakes の有効化・`strata.users` (アカウントを作る) |
+| `nixosModules.profile-workstation` | 標準の役割。`default` と、有効にする機能の並び (`lib.mkDefault`) |
 | `nixosModules.default` | 上のすべてをまとめたもの |
 
 - `core` の値は flakes の有効化と `trusted-users` (リスト型で、利用者の値に足し合わさる) を除いて `lib.mkDefault` です。利用者の設定で上書きできます
-- `audio` などの機能は import しただけでは何も有効になりません。`strata.<名前>.enable`・`strata.wireshark.enable` で選びます。`strata.wireshark` は wireshark グループを作るだけなので、使うユーザを `users.users.<name>.extraGroups = [ "wireshark" ]` に入れてください
+- `audio` などの機能は import しただけでは何も有効になりません。`strata.<名前>.enable`・`strata.wireshark.enable` で選びます。`strata.wireshark` は、`strata.users` の全員を wireshark グループに入れます。`strata.users` を使わない機械は、使うユーザを `users.users.<name>.extraGroups = [ "wireshark" ]` に入れてください
 
 オプション:
 
@@ -147,7 +148,7 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 | `homeModules.fcitx5` | `strata.fcitx5.enable`。fcitx5 + mozc を home-manager 側に置く。NixOS の `strata.fcitx5` とはどちらか一方だけ有効にする |
 | `homeModules.default` | 上のすべてをまとめて読む (読んだだけでは何も有効にならない)。機能の option は `strata.{shell,git,ssh,devtools,desktopApps,wezterm,hyprland,browser,fonts,fcitx5}.enable` (`host-os` は機能ではなく値の `strata.hostOs`) |
 
-標準の機械 (`profiles/workstation`) は、有効にする機能を `lib.mkDefault true` で並べています。機械ごとの flake の `homeModules` / `nixosModules` で `strata.<名前>.enable = false;` と書くだけで、機能を1つ切れます。
+標準の機械 (`profiles/workstation`) は、有効にする機能を `lib.mkDefault true` で並べています。自分の flake の `modules` で `strata.<名前>.enable = false;` と書くだけで、機能を1つ切れます。
 
 ### Hyprland
 
@@ -188,11 +189,11 @@ agent は NixOS の `services.gnome.gcr-ssh-agent` (GNOME と一緒に有効に�
 ssh-keygen -t ed25519 -C <この機械の名前>
 # 公開鍵 (~/.ssh/id_ed25519.pub) を GitHub / GitLab に登録する
 # (認証用の鍵と、署名用の鍵 (Signing Key) の両方に登録する)
-nix run ~/.dotfile#switch   # (機械ごとの flake) allowed_signers が鍵から作られる
+nix run ~/.dotfile#switch   # (自分の flake) allowed_signers が鍵から作られる
 ```
 
 - 鍵が無いうちは、`strata.git.signingKey` を入れていると **commit が署名で落ちます** (`No such file` など)。
-  回避は、鍵を作るまで `git -c commit.gpgsign=false commit ...` で打つか、機械ごとの flake の `homeModules` で `strata.git.signingKey = lib.mkForce null;` を足す (署名しない) ことです
+  回避は、鍵を作るまで `git -c commit.gpgsign=false commit ...` で打つか、自分の flake の `modules` で `strata.git.signingKey = lib.mkForce null;` を足す (署名しない) ことです
 - `allowed_signers` (`~/.config/git/allowed_signers`) は home-manager の適用時に公開鍵から作ります。鍵を作る前に適用した場合は、作ったあとにもう一度適用してください
 
 ### direnv・glab・端末の道具
@@ -203,14 +204,14 @@ nix run ~/.dotfile#switch   # (機械ごとの flake) allowed_signers が鍵か�
 
 ### 試験
 
-`nix flake check` は、`lib.mkMachine` を別の値 (alice) で呼んだ評価 (`eval-machine-template`。機械ごとの flake の確かめ) と、部品だけで組んだ `nixosConfigurations.parts-only` と `homeConfigurations.parts-only`
+`nix flake check` は、`lib.mkHome`・`lib.mkHost` を別の値 (alice) で呼んだ評価 (`eval-mkhome`・`eval-mkhost-*`。値の反映・Secure Boot の shim を使わない機械・users のグループ・`home.username` が `users` に居ないときの停止・CHANGE-ME の停止) と、部品だけで組んだ `nixosConfigurations.parts-only` と `homeConfigurations.parts-only`
 (`specialArgs` なし、ダミーの hardware と仮のユーザ) の評価を通します。実機では使いません。
 
 ## 標準の機械 (profiles/workstation)
 
-以降は、上の部品を使った「標準の機械」の設定と、その手順です。`lib.mkMachine` が、名前・hardware・git の値を差し替えて組みます。
+以降は、上の部品を使った「標準の機械」の設定と、その手順です。`lib.mkHome`・`lib.mkHost` が、名前・hardware・git の値を差し替えて組みます。
 この repo の `flake.nix` が持つ名前 (example-user / example-host)・仮の hardware (`tests/fixtures/`)・仮の git の値は、評価の試験のためのものです (実機の値ではありません)。
-自分の機械の値は、機械ごとの flake に書きます (「使い方」)。
+自分の値は、自分の flake に書きます (「使い方」)。
 
 ## 鎖
 
@@ -245,12 +246,13 @@ MOK に登録する鍵は、lanzaboote の `pkiBundle` の db 鍵 (`/var/lib/sbc
 
 ```
 flake.nix                                  nixosModules / homeModules (部品) / lib / templates / nixosConfigurations.{<hostname>,parts-only} / homeConfigurations.{nixos,genericLinux,parts-only} / apps.switch / checks
-lib/default.nix                             lib.mkMachine (機械ごとの flake が呼ぶ組み立ての関数)
-templates/machine/                         機械ごとの flake のひな形 (flake.nix・hardware-configuration.nix)
-profiles/workstation/                      標準の機械 (nixos.nix・home.nix。strata.* の有効化・ユーザ・署名の鍵)。名前と hardware・git は mkMachine の引数
+lib/default.nix                             lib.mkHome (ユーザの単位)・lib.mkHost (機械の単位) の組み立ての関数
+templates/home/                            ユーザの flake のひな形 (flake.nix)
+templates/host/                            機械の flake のひな形 (flake.nix・hardware-configuration.nix)
+profiles/workstation/                      標準の役割 (nixos.nix・home.nix。strata.* の有効化・署名の鍵)。名前・値を受け取らない素のモジュール。名前・hardware・git・shim は mkHome・mkHost の側
 features/<機能>/                           機能ごとの部品。nixos.nix・home.nix・shared.nix (NixOS と home-manager が同じ値を読む定義)。core/nixos/ は全ホスト共通の設定
 tests/fixtures/hardware-configuration.nix  flake.nix の評価用の機械が使う仮の hardware
-.github/workflows/check.yml                CI (nix flake check・gitleaks・Ubuntu の上に ひな形から実際に当てる試験)
+.github/workflows/check.yml                CI (nix flake check・gitleaks・Ubuntu の上に ひな形 home を実際に当てる試験・ひな形 host から作った flake の評価)
 ```
 
 `strata.secureBootShim` のオプション:
@@ -262,7 +264,7 @@ tests/fixtures/hardware-configuration.nix  flake.nix の評価用の機械が使
 | `pkiBundle` | `"/var/lib/sbctl"` | lanzaboote の鍵の置き場 |
 | `configurationLimit` | `5` | ESP に残す世代数 |
 
-ESP の場所は `boot.loader.efi.efiSysMountPoint` (この機械では `/boot/efi`) で決めます。
+ESP の場所は `boot.loader.efi.efiSysMountPoint` で決めます (機械の flake の `modules` に書く。この repo の評価用の機械では `/boot/efi`)。
 
 ## 前提
 
@@ -284,76 +286,147 @@ ESP の場所は `boot.loader.efi.efiSysMountPoint` (この機械では `/boot/e
 
 ## 使い方
 
-この repo (strata) は公開の部品集です。機械ごとに、strata を input で読む小さな flake (公開しない) を1つ作り、
-その機械の名前・hardware・追加のモジュールだけを持たせます。strata を更新しても、機械側を書き換え直す必要はありません。
+この repo (strata) は公開の部品集です。自分の値 (名前・git・hardware など) は、strata を input で読む小さな flake (公開しない) に書きます。
+strata を更新しても、自分の flake を書き換え直す必要はありません。組み立ては2つの関数に分かれます。
+
+| 関数 | 単位 | 返すもの |
+| --- | --- | --- |
+| `lib.mkHome` | ユーザ (home-manager だけ。NixOS でも Ubuntu などでも同じ) | `homeConfigurations.{nixos,genericLinux}`・`apps.<system>.switch` |
+| `lib.mkHost` | 機械 (NixOS。OS とハード) | `nixosConfigurations.<hostname>` (`home` を渡すと、mkHome の出力も) |
 
 ```
-strata (この repo)           nixosModules / homeModules / lib.mkMachine / templates
+strata (この repo)       nixosModules / homeModules / lib.{mkHome,mkHost} / templates.{home,host}
   ^ input
-機械ごとの flake (公開しない)  username・hostname・git・hardware・追加のモジュール
+自分の flake (公開しない)  ユーザの flake (templates.home) / 機械の flake (templates.host)
 ```
 
-### 新しい機械
+次の3つの場面を、同じ部品で組めます。
+
+| 場面 | 持つ flake |
+| --- | --- |
+| A. Ubuntu などで home だけ使う | ユーザの flake (home) |
+| B. 共有の NixOS 機 (管理者と、複数のユーザ) | 管理者が機械の flake (host)、各ユーザが自分のユーザの flake (home) |
+| C. 自分専用の NixOS 機 | 機械の flake 1つ (host に自分の `home` も入れる。lock も1つ) |
+
+flakes がまだ有効でなければ、以降の `nix` に `NIX_CONFIG="experimental-features = nix-command flakes"` を付けます。
+
+### A. Ubuntu などで home だけ使う
 
 ```sh
-# 1. ひな形から機械ごとの flake を作る (flakes がまだ有効でなければ NIX_CONFIG="experimental-features = nix-command flakes" を付ける)
+# 1. ひな形からユーザの flake を作る
 mkdir ~/.dotfile && cd ~/.dotfile
-nix flake init -t github:lazyhoge/strata#machine
+nix flake init -t github:lazyhoge/strata#home
 
-# 2. flake.nix の4つの値 (username・hostname・git.name・git.email) を自分のものに書き換える。
+# 2. flake.nix の3つの値 (username・git.name・git.email) を自分のものに書き換える。
 #    CHANGE-ME が残っていると、評価が「書き換えてから当てる」という文言で止まる
 
-# 3. hardware を写す (NixOS の機械だけ。ひな形のままだと評価が止まる)。
+# 3. home-manager を当てる (NixOS なら nixos、それ以外なら genericLinux を自動で選ぶ)
+nix run .#switch
+```
+
+Nix を入れるところから、GPU・zsh・ログイン画面の設定までは「[NixOS 以外 (Ubuntu) で使う](#nixos-以外-ubuntu-で使う)」を見てください。
+
+### B. 共有の NixOS 機
+
+管理者が機械の flake を持ち、アカウントを作ります。各ユーザは、自分のユーザの flake (A と同じ) を持ちます。
+
+```sh
+# 管理者: 1. ひな形から機械の flake を作る
+mkdir ~/.dotfile && cd ~/.dotfile
+nix flake init -t github:lazyhoge/strata#host
+
+# 2. flake.nix の hostname と users のユーザ名 (CHANGE-ME) を書き換える。
+#    users に、この機械にアカウントを作る全員を並べる (admin = true で wheel)。
+#    CHANGE-ME が残っていると、評価が止まる
+
+# 3. hardware を写す (ひな形のままだと評価が止まる)。
 #    置き換え前の OS のループマウント (snap など) が fileSystems に入っていたら消す
 cp /etc/nixos/hardware-configuration.nix ~/.dotfile/hardware-configuration.nix
 
-# 4. NixOS を当てる (NixOS 以外の機械は飛ばす)
+# 4. NixOS を当てる
 nixos-rebuild switch --flake .#<hostname> --sudo
 
-# 5. home-manager (NixOS なら nixos、それ以外なら genericLinux を自動で選ぶ)
+# ユーザ: 自分の flake を A の 1・2 で作り、ログインして当てる
 nix run .#switch
 ```
 
 新しいユーザにはパスワードを付けてください (`sudo passwd <username>`。付けるまで GDM からログインできません)。
+
+### C. 自分専用の NixOS 機
+
+機械の flake (B の管理者の手順) に、自分の `home` を足します。flake も lock も1つで、`nixosConfigurations` と `homeConfigurations`・`apps.switch` が一緒に返ります。
+ひな形 (templates.host) の `home` のコメントを外し、値を書き換えます (`home.username` は `users` に居ること。居なければ評価が止まります)。
+
+```sh
+nix flake init -t github:lazyhoge/strata#host    # B の 1〜3 と同じ。続けて、home のコメントを外して値を埋める
+nixos-rebuild switch --flake .#<hostname> --sudo
+nix run .#switch                                  # home-manager
+```
 
 ### 更新
 
 ```sh
 cd ~/.dotfile
 nix flake update strata                     # strata と、strata が lock した nixpkgs などを進める
-nixos-rebuild switch --flake .#<hostname> --sudo
-nix run .#switch
+nixos-rebuild switch --flake .#<hostname> --sudo    # NixOS の機械だけ
+nix run .#switch                                    # home
 ```
 
 ### 追加の設定 (この機械だけ・非公開のもの)
 
-`flake.nix` の `nixosModules`・`homeModules` に、モジュールを足します。非公開の設定を別の repo に置くなら、
-その repo を機械ごとの flake の input に足し、`nixosModules = [ inputs.private.nixosModules.default ]` のように渡します
+`flake.nix` の `modules` に、モジュールを足します (mkHome は home-manager のモジュール、mkHost は NixOS のモジュール)。
+非公開の設定を別の repo に置くなら、その repo を自分の flake の input に足し、`modules = [ inputs.private.homeModules.default ]` のように渡します
 (例はひな形のコメント)。部品の option は [部品として使う](#部品として使う) と同じです。
+役割の `lib.mkDefault` の値は、`modules` の `strata.<名前>.enable = false;` で1つだけ切れます。
+
+### 新しいソフトを足す
+
+| 足したいもの | 書く場所 |
+| --- | --- |
+| 自分だけが使うソフト・設定 | ユーザの flake の `modules` に `home.packages = [ pkgs.<名前> ];` (`({ pkgs, ... }: { home.packages = [ pkgs.hello ]; })`) |
+| 権限・サービス・グループが要るもの (setcap・systemd のサービス・デバイスなど) | 機械の flake の `modules` (NixOS の設定) |
+| ちょっと試すだけ | `nix shell nixpkgs#<名前>` (何も書かない。閉じれば消える) |
 
 ### git の扱い
 
-- 機械ごとの flake は、**git に入れなくても動きます** (path の flake)。作ったディレクトリのまま `nix run .#switch` できます
+- 自分の flake は、**git に入れなくても動きます** (path の flake)。作ったディレクトリのまま `nix run .#switch` できます
 - git に入れるなら、新しいファイル (`hardware-configuration.nix` など) は `git add` しないと flake から見えません
 - 名前や hardware が入るので、**公開の場所へ push しないでください**。非公開の remote だけにします
 
-### `lib.mkMachine` の引数と返り値
+### `lib.mkHome` の引数
 
-`inputs.strata.lib.mkMachine { ... }` は、flake の出力 (の一部) を返します。
+`inputs.strata.lib.mkHome { ... }` が返すのは `homeConfigurations.{nixos,genericLinux}`・`apps.<system>.switch` です。
 
 | 引数 | 既定 | 意味 |
 | --- | --- | --- |
 | `self` | (必須) | 呼ぶ側の flake (`inputs.self`)。`nix run .#switch` が当てる flake を指す |
 | `username` | (必須) | ユーザ名 |
+| `git` | (必須) | `{ name, email }` |
+| `stateVersion` | (必須) | home-manager の `stateVersion`。既定値は持たない (strata の更新で黙って変わらないように) |
+| `profile` | `"workstation"` | 役割。`null` なら役割なし (`modules` で部品を自分で選ぶ) |
+| `homeDirectory` | `"/home/${username}"` | |
+| `system` | `"x86_64-linux"` | |
+| `modules` | `[ ]` | 追加の home-manager モジュール |
+
+### `lib.mkHost` の引数
+
+`inputs.strata.lib.mkHost { ... }` が返すのは `nixosConfigurations.<hostname>` です (`home` を渡すと mkHome の出力も)。
+
+| 引数 | 既定 | 意味 |
+| --- | --- | --- |
+| `self` | (必須) | 呼ぶ側の flake (`inputs.self`) |
 | `hostname` | (必須) | ホスト名。`nixosConfigurations` の名前にもなる |
 | `hardware` | (必須) | `hardware-configuration.nix` のパス、または NixOS モジュール |
-| `git` | (必須) | `{ name, email }` |
+| `stateVersion` | (必須) | NixOS の `system.stateVersion` |
+| `users` | (必須) | この機械にアカウントを作るユーザ。`{ alice = { admin = true; }; bob = { }; }` (`admin = true` で wheel。全員が zsh・networkmanager。`strata.wireshark` が有効なら wireshark にも入る) |
+| `profile` | `"workstation"` | 役割。`null` なら役割なし |
 | `system` | `"x86_64-linux"` | |
-| `nixosModules` | `[ ]` | 追加の NixOS モジュール |
-| `homeModules` | `[ ]` | 追加の home-manager モジュール |
+| `modules` | `[ ]` | この機械の値と追加の NixOS モジュール (Secure Boot の shim・ESP の位置など) |
+| `home` | `null` | mkHome の引数 (`self`・`system` は省く)。渡すと mkHome の出力も一緒に返す。`home.username` は `users` に居ること |
 
-返り値は `nixosConfigurations.<hostname>`・`homeConfigurations.{nixos,genericLinux}`・`apps.<system>.switch` です。
-中身は、この repo の「標準の機械」(`profiles/workstation`) です。
+役割 (`profiles/workstation`) は名前や値を受け取らない素のモジュールで、`nixosModules.profile-workstation`・`homeModules.profile-workstation` として出ます。
+mkHome・mkHost を使わない人も、自分の `nixosSystem`・`homeManagerConfiguration` から import できます。名前・ホームディレクトリ・git の値・hostName・stateVersion は、mkHome・mkHost が小さなモジュールとして足します。
+`strata.secureBootShim` と ESP の位置 (`boot.loader.efi.efiSysMountPoint`) は、役割には含まれません。機械の `modules` に書きます。
 
 ### 入口の選び方 (`nix run .#switch`)
 
@@ -401,8 +474,7 @@ home-manager の設定は同じものを使え、ホストの OS に合わせて
    experimental-features = nix-command flakes
    ```
 
-3. **機械ごとの flake を作る。** 「使い方」の「新しい機械」の 1・2 と同じ (`username` と git の値を書く。`hostname` は評価に使われるだけ)。
-   hardware の写し (3) と `nixos-rebuild` (4) は飛ばし、`nix run .#switch` だけを使う
+3. **ユーザの flake を作る。** 「使い方」の「A. Ubuntu などで home だけ使う」の 1・2 と同じ (`username` と git の値を書く)
 4. **当てる:**
 
    ```sh
@@ -458,7 +530,7 @@ home-manager の設定は同じものを使え、ホストの OS に合わせて
 ## 検査
 
 ```sh
-nix flake check                          # NixOS と home-manager の評価、機械ごとの flake の評価、gitleaks
+nix flake check                          # NixOS と home-manager の評価、mkHome・mkHost の評価、gitleaks
 ```
 
 ## ライセンス
