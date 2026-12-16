@@ -41,12 +41,14 @@
     # gcr-ssh-agent.socket が書くのは systemd --user の環境だけで、Hyprland (GDM が起動)
     # から起動した端末や、ssh で入ったシェルはそこを受け継がないことがある。
     # すでに入っているとき (ssh -A で転送、WezTerm が自分の口を作った場合など) は触らない。
+    # ただし、空と同じに扱うもの (配布元の Ubuntu が入れる gpg-agent の既定の受付) は付け替える。
+    # セッションの入口 (hyprland の strata-hyprland-session) も同じ規則。
     # ssh で入ったシェルでは、載せていない鍵も一覧に出して使うときに画面でパスフレーズを
     # 聞く受付 (gcr/ssh) ではなく、gcr の中の素の ssh-agent (gcr/.ssh) を指す。
     # 画面の前にいなくても、デスクトップで載せた鍵がそのまま使える。
     # gcr/.ssh は gcr の中の作りなので、無ければ何もしない。
     programs.zsh.envExtra = lib.mkIf config.programs.zsh.enable ''
-      if [[ -z $SSH_AUTH_SOCK ]]; then
+      if [[ -z $SSH_AUTH_SOCK || $SSH_AUTH_SOCK == $XDG_RUNTIME_DIR/gnupg/S.gpg-agent.ssh ]]; then
         if [[ -n $SSH_CONNECTION && -S $XDG_RUNTIME_DIR/gcr/.ssh ]]; then
           export SSH_AUTH_SOCK=$XDG_RUNTIME_DIR/gcr/.ssh
         elif [[ -S $XDG_RUNTIME_DIR/gcr/ssh ]]; then

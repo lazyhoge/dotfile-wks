@@ -13,6 +13,7 @@
     ./hyprland-environment.nix
     ./polkit.nix
     ./portal.nix
+    ./session.nix
     ./theme.nix
     ./udiskie.nix
     ./mako.nix
