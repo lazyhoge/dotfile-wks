@@ -112,6 +112,59 @@
           }
         ];
       };
+
+      # 機能の独立の検査 (checks.feature-*) 用。homeModules.default だけで組み、
+      # 機能は strata.<名前>.enable で足す (評価だけ。ビルドしない)。
+      homeLib = inputs.nixpkgs.lib;
+      mkFeatureHome =
+        extra:
+        inputs.home-manager.lib.homeManagerConfiguration {
+          pkgs = import inputs.nixpkgs {
+            inherit system;
+            config.allowUnfree = true;
+          };
+          modules = [
+            inputs.self.homeModules.default
+            {
+              home = {
+                username = "example-user";
+                homeDirectory = "/home/example-user";
+                stateVersion = "26.05";
+              };
+              strata.hostOs = "genericLinux";
+            }
+            extra
+          ];
+        };
+      # 機能の名前の一覧。homeModules が持つ strata.<名前>.enable の option から作る (手で二重に持たない)。
+      # strata.hostOs は機能ではなく値なので、enable を持つものだけを拾う。
+      featureNames =
+        let
+          strataOptions = (mkFeatureHome { }).options.strata;
+        in
+        homeLib.filter (n: strataOptions.${n} ? enable) (homeLib.attrNames strataOptions);
+      # 機能のパッケージ (名前の先頭)。無効にした機能のものが home.packages に入っていないことを見る。
+      featurePackagePrefixes = [
+        "hyprland-"
+        "vivaldi-"
+        "wezterm-"
+        "vscode-"
+      ];
+      # home を評価し (assertions を含む)、home.packages の名前の一覧を返す。評価が落ちれば check も落ちる。
+      evalHome =
+        extra:
+        let
+          h = mkFeatureHome extra;
+          names = map (p: p.name or (p.pname or "?")) h.config.home.packages;
+        in
+        builtins.seq (builtins.unsafeDiscardStringContext h.activationPackage.drvPath) names;
+      hasFeaturePackage =
+        names: homeLib.filter (n: homeLib.any (pre: homeLib.hasPrefix pre n) featurePackagePrefixes) names;
+      evalCheck =
+        name: value:
+        pkgs.runCommand name { } ''
+          echo ${homeLib.escapeShellArg (builtins.toJSON value)} > $out
+        '';
     in
     {
       # 機械ごとの flake が呼ぶ組み立ての関数 (lib/default.nix)
@@ -302,6 +355,38 @@
             ''
           else
             throw "Hyprland が食い違う: NixOS のセッション = ${sessionHyprlandPkg.outPath}, home-manager = ${homeHyprland.outPath}";
+
+        # 全部の機能を無効にした home (homeModules.default だけ) が評価でき、機能のパッケージが入っていない。
+        feature-all-disabled =
+          let
+            names = evalHome { };
+            leaked = hasFeaturePackage names;
+          in
+          if leaked == [ ] then
+            evalCheck "feature-all-disabled" names
+          else
+            throw "機能を無効にしたのに入っているパッケージ: ${homeLib.concatStringsSep ", " leaked}";
+
+        # 機能を1つだけ有効にした home が、機能ごとに評価できる。
+        feature-each-alone = evalCheck "feature-each-alone" (
+          homeLib.genAttrs featureNames (n: evalHome { strata.${n}.enable = true; })
+        );
+
+        # 標準の機械の home (profiles/workstation) で機能を1つ切っても評価でき、その機能のパッケージが無い。
+        feature-profile-hyprland-off =
+          let
+            h = machine.homeConfigurations.nixos.extendModules {
+              modules = [ { strata.hyprland.enable = false; } ];
+            };
+            names = map (p: p.name or (p.pname or "?")) h.config.home.packages;
+            leaked = homeLib.filter (n: homeLib.hasPrefix "hyprland-" n) names;
+          in
+          builtins.seq (builtins.unsafeDiscardStringContext h.activationPackage.drvPath) (
+            if leaked == [ ] then
+              evalCheck "feature-profile-hyprland-off" names
+            else
+              throw "strata.hyprland.enable = false なのに入っているパッケージ: ${homeLib.concatStringsSep ", " leaked}"
+          );
 
         # repo の中身を走査して、秘密情報らしい文字列が無いことを確かめる。
         gitleaks = pkgs.runCommand "gitleaks" { nativeBuildInputs = [ pkgs.gitleaks ]; } ''
