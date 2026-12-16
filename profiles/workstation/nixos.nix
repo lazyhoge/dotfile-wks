@@ -21,5 +21,5 @@
 
   # ログイン画面で最初に選ばれているセッション (GDM は利用者が最後に選んだものを覚えるので、
   # 一度 GNOME を選ぶと次からは GNOME になる)。
-  services.displayManager.defaultSession = lib.mkDefault "hyprland";
+  services.displayManager.defaultSession = lib.mkDefault "strata-hyprland";
 }

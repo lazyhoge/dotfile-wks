@@ -493,28 +493,31 @@
             echo ${drvPath} > $out
           '';
 
-        # ログイン画面から起動される Hyprland (NixOS の sessionPackages) と、
-        # home-manager が設定・portal を結び付ける Hyprland (finalPackage) が同じ実体であること。
-        # 食い違うと、起動するバイナリと portal・プラグインの版が合わなくなる。
-        # 評価時に比べ、違えば評価が落ちる。
-        hyprland-same-package =
+        # ログイン画面の項目 (NixOS の sessionPackages) が strata-hyprland を提供し、版を持たない
+        # (Exec に /nix/store のパスを含まない)。含むと、home の更新に OS の側が追従する必要が出る。
+        # 項目は home の現在の世代の strata-hyprland-session を起動するだけ (features/hyprland/session-entry.nix)。
+        hyprland-session-entry =
           let
-            lib = inputs.nixpkgs.lib;
-            sessionHyprland =
-              lib.findFirst (p: (p.name or "") == "hyprland-session")
-                (throw "${hostname} の displayManager.sessionPackages に hyprland が無い")
-                inputs.self.nixosConfigurations.${hostname}.config.services.displayManager.sessionPackages;
-            sessionHyprlandPkg = sessionHyprland.hyprland;
-            homeHyprland =
-              inputs.self.homeConfigurations.nixos.config.wayland.windowManager.hyprland.finalPackage;
-            same = sessionHyprlandPkg.outPath == homeHyprland.outPath;
+            cfg = inputs.self.nixosConfigurations.${hostname}.config;
+            pkgsWith = homeLib.filter (
+              p: homeLib.elem "strata-hyprland" (p.providedSessions or [ ])
+            ) cfg.services.displayManager.sessionPackages;
           in
-          if same then
-            pkgs.runCommand "hyprland-same-package" { } ''
-              echo ${builtins.unsafeDiscardStringContext sessionHyprlandPkg.outPath} > $out
-            ''
+          if pkgsWith == [ ] then
+            throw "${hostname} の displayManager.sessionPackages に strata-hyprland が無い"
+          else if cfg.services.displayManager.defaultSession != "strata-hyprland" then
+            throw "${hostname} の defaultSession が strata-hyprland でない"
           else
-            throw "Hyprland が食い違う: NixOS のセッション = ${sessionHyprlandPkg.outPath}, home-manager = ${homeHyprland.outPath}";
+            pkgs.runCommand "hyprland-session-entry" { } ''
+              f=${homeLib.head pkgsWith}/share/wayland-sessions/strata-hyprland.desktop
+              grep -q '^Exec=' "$f"
+              if grep '^Exec=' "$f" | grep -q /nix/store; then
+                echo "項目の Exec が store のパスを含む (版を持つ): $(grep '^Exec=' "$f")" >&2
+                exit 1
+              fi
+              grep -q '^DesktopNames=Hyprland$' "$f"
+              cp "$f" $out
+            '';
 
         # 全部の機能を無効にした home (homeModules.default だけ) が評価でき、機能のパッケージが入っていない。
         feature-all-disabled =

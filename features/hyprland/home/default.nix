@@ -27,10 +27,9 @@
 
   config = lib.mkIf config.strata.hyprland.enable {
     # Hyprland 本体・portal (xdg-desktop-portal-hyprland) は home-manager が入れる。
-    # package・portalPackage は既定 (nixpkgs の hyprland) のまま上書きしない。NixOS 側の
-    # ログイン画面のセッションも同じ pkgs.hyprland を指し、一致は flake の checks
-    # (hyprland-same-package) が確かめる。上書きすると、起動する Hyprland と portal・プラグインの
-    # 版が食い違いうる。xdg.portal.enable もここで立つ (portal.nix は gtk を足すだけ)。
+    # ログイン画面の項目は版を持たず、home の現在の世代のこの Hyprland を起動する。上書きしても OS の側と食い違わないが、
+    # portal・プラグインは同じ Hyprland の版に揃える (finalPackage・finalPortalPackage を使う)。
+    # xdg.portal.enable もここで立つ (portal.nix は gtk を足すだけ)。
     wayland.windowManager.hyprland = {
       enable = true;
       systemd.enable = true;
