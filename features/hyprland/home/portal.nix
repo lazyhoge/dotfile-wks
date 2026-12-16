@@ -42,6 +42,19 @@
       ];
     };
 
+    # NixOS 以外 (Ubuntu など) では、portal の窓口 (xdg-desktop-portal) も裏方も、Nix のものが使われない。
+    # Ubuntu の窓口は NIX_XDG_DESKTOP_PORTAL_DIR を読まない (これは nixpkgs が窓口に当てている修正) ので、
+    # 上の xdg.portal の置き場を見ず、Hyprland の裏方を見つけられない (画面共有などが動かない)。
+    # systemd もユーザの profile (~/.nix-profile) の unit を探さない。
+    # systemd.user.packages は、パッケージの unit を ~/.local/share/systemd/user に置く。
+    # ここは /usr/lib/systemd/user より先に読まれるので、窓口と裏方が Nix のものに替わる。
+    # NixOS でも同じ形で害は無い (同じ版の unit が先に見つかるだけ)。
+    systemd.user.packages = [
+      pkgs.xdg-desktop-portal
+      config.wayland.windowManager.hyprland.finalPortalPackage
+      pkgs.xdg-desktop-portal-gtk
+    ];
+
     # ポータルは起動したときのアプリの一覧を持ち続け、switch で足したアプリを知らない。
     # GIO は applications/ を inotify で見張るが、見張るのは ~/.nix-profile を辿った先の
     # 古い世代のディレクトリなので、プロファイルが切り替わっても気づかないのだと思う (推測)。
