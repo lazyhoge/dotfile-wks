@@ -79,3 +79,31 @@ jobs:
 
           # toplevel の評価 (assertions を含む) が通ること
           nix eval --raw ".#nixosConfigurations.ci-box.config.system.build.toplevel.drvPath"
+
+  # 画面つきの NixOS の VM 試験 (標準の機械で、ログイン画面から Hyprland に入り、tests/session/verify.sh で判定する)。
+  # Ubuntu の VM の試験 (tests/ubuntu-vm) は土台の image が大きいので、CI には入れず手元で打つ。
+  vm-test-nixos-session:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: /dev/kvm を誰でも使えるようにする
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: cachix/install-nix-action@v31
+        with:
+          nix_path: nixpkgs=channel:nixos-26.05
+          # NixOS の VM 試験の derivation は kvm の機能を要求する
+          extra_nix_config: |
+            system-features = nixos-test benchmark big-parallel kvm
+      - name: nix build .#test-nixos-session
+        run: nix build .#test-nixos-session -L -o vm-test-result
+      - name: スクリーンショットを残す
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nixos-session-screenshot
+          path: vm-test-result/*.png
+          if-no-files-found: ignore
