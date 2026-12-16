@@ -1,29 +1,51 @@
-# ログイン画面 (GDM など) の項目。NixOS (features/hyprland/nixos.nix) と、NixOS 以外の strata-setup-host
-# (features/host-os/setup-host.nix) が同じものを使う。
+# ログイン画面 (GDM など) の項目と、その起動役。NixOS (features/hyprland/nixos.nix) と、NixOS 以外の
+# strata-setup-host (features/host-os/setup-host.nix) が同じものを使う。
 #
-# 項目は版を持たない。Exec は、ユーザの home-manager の現在の世代の入口 (strata-hyprland-session) を
-# 起動するだけで、Hyprland の版・portal・環境は home の世代が決める。store のパスを含まないので、
-# OS の側は home の更新に追従しなくてよい。
+# 項目は版を持たない。項目の Exec は起動役 (strata-hyprland-launch) の絶対パス1つだけで、起動役は
+# ユーザの home-manager の現在の世代の入口 (strata-hyprland-session) を exec するだけ。
+# Hyprland の版・portal・環境は home の世代が決めるので、OS の側は home の更新に追従しなくてよい。
 #
-# Exec の書式 (Desktop Entry Specification): sh -c の引数は二重引用符で囲み、中の " と $ を \ で逃がす。
-# さらに、.desktop の値の文字列では \ 自身を \\ と書く。解釈の結果は
-#   sh -c 'exec "$HOME/.local/state/home-manager/gcroots/current-home/home-path/bin/strata-hyprland-session"'
-# になる ($HOME は sh が展開する)。
-pkgs:
-let
+# Exec に sh -c '…' を直接書かない理由: GDM は Exec の値を二重引用符で包んで自分の起動役に渡すので、
+# 値の中に引用符があると壊れ、黙って既定のセッション (GNOME) に落ちる (Ubuntu 24.04 の VM で確かめた)。
+# 引用符も空白も無い絶対パスなら、どのログイン画面でも同じに読める。
+pkgs: rec {
   name = "strata-hyprland";
-  entry = "$HOME/.local/state/home-manager/gcroots/current-home/home-path/bin/strata-hyprland-session";
-  exec = ''sh -c "exec \\"\\${entry}\\""'';
-in
-pkgs.writeTextFile {
-  name = "strata-hyprland-session-entry";
-  destination = "/share/wayland-sessions/${name}.desktop";
-  text = ''
+  launcherName = "strata-hyprland-launch";
+
+  # 起動役の中身。固定の文で、store のパスを含まない (NixOS 以外では /usr/local/libexec に写す)
+  launcherText = ''
+    #!/bin/sh
+    # strata: ユーザの home-manager の現在の世代の Hyprland を起動する (版は home の世代が決める)
+    exec "$HOME/.local/state/home-manager/gcroots/current-home/home-path/bin/strata-hyprland-session"
+  '';
+
+  # 項目の中身。launcherPath は起動役の絶対パス
+  desktopText = launcherPath: ''
     [Desktop Entry]
     Name=Hyprland (strata)
-    Exec=${exec}
+    Exec=${launcherPath}
     Type=Application
     DesktopNames=Hyprland
   '';
-  passthru.providedSessions = [ name ];
+
+  launcher = pkgs.writeTextFile {
+    name = launcherName;
+    executable = true;
+    destination = "/libexec/${launcherName}";
+    text = launcherText;
+  };
+
+  # NixOS の services.displayManager.sessionPackages に入れるもの
+  package = pkgs.writeTextFile {
+    name = "strata-hyprland-session-entry";
+    destination = "/share/wayland-sessions/${name}.desktop";
+    text = desktopText "${launcher}/libexec/${launcherName}";
+    passthru = {
+      providedSessions = [ name ];
+      inherit launcher;
+    };
+  };
+
+  # NixOS 以外の strata-setup-host が、置き先に合わせて @launcher@ を書き換えて置くもの
+  desktopTemplate = pkgs.writeText "${name}.desktop.in" (desktopText "@launcher@");
 }

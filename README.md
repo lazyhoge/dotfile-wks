@@ -156,7 +156,7 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 
 - **NixOS は「この機械で Hyprland にログインできる」ことだけ**を持ちます (ログイン画面の項目 `strata-hyprland` を `services.displayManager.sessionPackages` に出す。GNOME が無くても要る `hardware.graphics`・polkit・XWayland・dconf と、`udisks2`・`gcr-ssh-agent` の常駐)。`programs.hyprland` は使いません
 - **デスクトップの中身は home-manager** が持ちます。Hyprland 本体の設定・portal・polkit の確認ダイアログ (`hyprpolkitagent`)・waybar などです。portal の窓口と裏方は `systemd.user.packages` で `~/.local/share/systemd/user` に置くので、NixOS でも Ubuntu でも Nix のものが動きます
-- **ログイン画面の項目は版を持ちません。** `Exec` は、ユーザの home-manager の現在の世代の `strata-hyprland-session` を起動するだけです (`~/.local/state/home-manager/gcroots/current-home/home-path/bin/`)。Hyprland の版は home が決め、OS の側は home の更新に追従しません。`strata-hyprland-session` は、Nix と home-manager の環境を読み、`SSH_AUTH_SOCK` が空か配布元の gpg-agent の既定の受付なら gcr の受付に付け替えて、`start-hyprland` を起動します
+- **ログイン画面の項目は版を持ちません。** `Exec` は起動役 (`strata-hyprland-launch`) の絶対パス1つだけで、起動役はユーザの home-manager の現在の世代の `strata-hyprland-session` (`~/.local/state/home-manager/gcroots/current-home/home-path/bin/`) を起動するだけです。`Exec` に引用符や空白を入れないのは、GDM がそれで黙って既定のセッションに落ちるためです。Hyprland の版は home が決め、OS の側は home の更新に追従しません。`strata-hyprland-session` は、Nix と home-manager の環境を読み、`SSH_AUTH_SOCK` が空か配布元の gpg-agent の既定の受付なら gcr の受付に付け替えて、`start-hyprland` を起動します
 - `NIXOS_OZONE_WL=1` は Hyprland の `env` で渡します (GNOME のセッションには効かせないため)
 
 GNOME は残るので、ログイン画面 (GDM) の歯車でセッションを `Hyprland` に切り替えてください。
@@ -184,7 +184,7 @@ root でしか用意できないものだけが、OS の側と home の間の約
 | | NixOS | NixOS 以外 (Ubuntu など) |
 | --- | --- | --- |
 | 用意するもの | `strata.hyprland.enable = true` (機械の flake) | `sudo strata-setup-host` を1回 (home が `strata.hostOs = "genericLinux"` のとき入る) |
-| 項目の置き場 | `services.displayManager.sessionPackages` | `/usr/local/share/wayland-sessions/strata-hyprland.desktop` |
+| 項目と起動役の置き場 | `services.displayManager.sessionPackages` (起動役は store) | `/usr/local/share/wayland-sessions/strata-hyprland.desktop` と `/usr/local/libexec/strata-hyprland-launch` |
 | 印 | `/etc/strata/host.json` を NixOS が置く (有効な機能から作る) | `strata-setup-host` が置く |
 
 - **印** `/etc/strata/host.json` は `{ "contract": 1, "features": [ "hyprland" ] }` で、OS の側が用意した機能の名前を並べます。約束の正本は `lib/host-contract.nix` です
@@ -506,7 +506,7 @@ home-manager の設定は同じものを使え、ホストの OS に合わせて
    ```
 
    既存の `~/.config` のファイルと衝突したら `nix run .#switch -- -b backup` で退避します
-5. **OS の側の用意** (sudo で1回): `sudo strata-setup-host`。GPU の初回設定 (`non-nixos-gpu-setup`)・ログイン画面の項目 (`/usr/local/share/wayland-sessions/strata-hyprland.desktop`)・印 (`/etc/strata/host.json`) を置きます。何度打っても同じ結果です。
+5. **OS の側の用意** (sudo で1回): `sudo strata-setup-host`。GPU の初回設定 (`non-nixos-gpu-setup`)・ログイン画面の項目 (`/usr/local/share/wayland-sessions/strata-hyprland.desktop`) とその起動役 (`/usr/local/libexec/strata-hyprland-launch`)・印 (`/etc/strata/host.json`) を置きます。何度打っても同じ結果です。
    sudo が `strata-setup-host` を見つけないときは、switch が出す警告の絶対パスで打ちます。GPU の driver が変わったときも、同じコマンドを打ち直します。
    打つ前に switch すると、「OS の側の印が無い」という警告が出ます (適用は続きます。`strata.strictHostCheck = true` で失敗にできます)
 6. **zsh をログインシェルにする:**

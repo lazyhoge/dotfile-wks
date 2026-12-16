@@ -556,9 +556,10 @@
             echo ${drvPath} > $out
           '';
 
-        # ログイン画面の項目 (NixOS の sessionPackages) が strata-hyprland を提供し、版を持たない
-        # (Exec に /nix/store のパスを含まない)。含むと、home の更新に OS の側が追従する必要が出る。
-        # 項目は home の現在の世代の strata-hyprland-session を起動するだけ (features/hyprland/session-entry.nix)。
+        # ログイン画面の項目 (NixOS の sessionPackages) が strata-hyprland を提供し、版を持たない。
+        # 項目の Exec は起動役の絶対パス1つだけ (引用符・空白があると GDM が黙って既定のセッションに落ちる)。
+        # 起動役は home の現在の世代の strata-hyprland-session を起動するだけで、中身に store のパスを含まない
+        # (含むと、home の更新に OS の側が追従する必要が出る)。features/hyprland/session-entry.nix
         hyprland-session-entry =
           let
             cfg = inputs.self.nixosConfigurations.${hostname}.config;
@@ -573,11 +574,20 @@
           else
             pkgs.runCommand "hyprland-session-entry" { } ''
               f=${homeLib.head pkgsWith}/share/wayland-sessions/strata-hyprland.desktop
-              grep -q '^Exec=' "$f"
-              if grep '^Exec=' "$f" | grep -q /nix/store; then
-                echo "項目の Exec が store のパスを含む (版を持つ): $(grep '^Exec=' "$f")" >&2
+              launcher=$(sed -n 's/^Exec=//p' "$f")
+              case "$launcher" in
+                /*) ;;
+                *) echo "項目の Exec が絶対パスでない: $launcher" >&2; exit 1 ;;
+              esac
+              case "$launcher" in
+                *[[:space:]\"\']*) echo "項目の Exec に空白か引用符がある: $launcher" >&2; exit 1 ;;
+              esac
+              test -x "$launcher"
+              if grep -q /nix/store "$launcher"; then
+                echo "起動役が store のパスを含む (版を持つ)" >&2
                 exit 1
               fi
+              grep -q 'current-home/home-path/bin/strata-hyprland-session' "$launcher"
               grep -q '^DesktopNames=Hyprland$' "$f"
               cp "$f" $out
             '';
@@ -593,17 +603,22 @@
             ''
               export STRATA_SETUP_UNPRIVILEGED=1
               export STRATA_SESSIONS_DIR=$TMPDIR/usr-local/share/wayland-sessions
+              export STRATA_LIBEXEC_DIR=$TMPDIR/usr-local/libexec
               export STRATA_HOST_STAMP=$TMPDIR/etc/strata/host.json
               "$script"
               entry=$STRATA_SESSIONS_DIR/strata-hyprland.desktop
+              launcher=$STRATA_LIBEXEC_DIR/strata-hyprland-launch
               test -f "$entry"
+              test -x "$launcher"
               grep -q '^DesktopNames=Hyprland$' "$entry"
-              if grep -q /nix/store "$entry"; then echo "項目が store のパスを含む" >&2; exit 1; fi
+              # 項目の Exec は、置いた起動役の絶対パスそのもの (引用符・空白なし)
+              test "$(sed -n 's/^Exec=//p' "$entry")" = "$launcher"
+              if grep -q /nix/store "$entry" "$launcher"; then echo "項目か起動役が store のパスを含む" >&2; exit 1; fi
               test "$(jq -r '.contract' "$STRATA_HOST_STAMP")" = 1
               test "$(jq -r '.features | join(",")' "$STRATA_HOST_STAMP")" = hyprland
-              sha256sum "$entry" "$STRATA_HOST_STAMP" > first.sum
+              sha256sum "$entry" "$launcher" "$STRATA_HOST_STAMP" > first.sum
               "$script"
-              sha256sum "$entry" "$STRATA_HOST_STAMP" > second.sum
+              sha256sum "$entry" "$launcher" "$STRATA_HOST_STAMP" > second.sum
               diff first.sum second.sum
               # root でないときは、root の確認で止まる
               if env -u STRATA_SETUP_UNPRIVILEGED "$script" 2> err.log; then

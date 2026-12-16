@@ -27,7 +27,7 @@ in
     # programs.hyprland.enable は使わない。それは hyprland 本体のほか portal
     # (xdg-desktop-portal-hyprland / -gtk) までシステム側に入れ、home-manager の portal と
     # 二重になるため。
-    services.displayManager.sessionPackages = [ (import ./session-entry.nix pkgs) ];
+    services.displayManager.sessionPackages = [ (import ./session-entry.nix pkgs).package ];
 
     # programs.hyprland (nixos/modules/programs/wayland/{hyprland,wayland-session}.nix) が
     # 暗黙に入れていた前提のうち、GNOME が無い利用者でも要るもの。
