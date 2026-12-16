@@ -68,7 +68,7 @@ jobs:
           nix flake init -t "path:$GITHUB_WORKSPACE#host"
           sed -i \
             -e 's/hostname = "CHANGE-ME"/hostname = "ci-box"/' \
-            -e 's/^\( *\)CHANGE-ME = {/\1ci = {/' \
+            -e 's/^\( *\)"CHANGE-ME" = {/\1ci = {/' \
             flake.nix
           # コメントの行を除いて、CHANGE-ME が残っていないこと
           if grep -qE '^[^#]*CHANGE-ME' flake.nix; then echo "CHANGE-ME が残っている" >&2; exit 1; fi

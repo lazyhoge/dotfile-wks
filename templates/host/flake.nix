@@ -21,8 +21,9 @@
       # 2つの値を自分のものに書き換える (CHANGE-ME のままでは当てられない)
       hostname = "CHANGE-ME"; # nixosConfigurations の名前。`nixos-rebuild --flake .#<hostname>` で選ぶ
       users = {
-        # この機械にアカウントを作るユーザ。admin = true で wheel (sudo) に入る
-        CHANGE-ME = {
+        # この機械にアカウントを作るユーザ。admin = true で wheel (sudo) に入る。
+        # 名前に . を含むとき (例: "a.b") は引用符が要るので、引用符つきで書いてある
+        "CHANGE-ME" = {
           admin = true;
         };
         # bob = { };
