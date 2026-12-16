@@ -119,6 +119,28 @@ let
       };
     };
 
+  # mkHost に home を渡したとき、OS の側 (NixOS) と home の食い違いを、評価の時点で分かる文言で止める
+  # (assertions なので、toplevel の評価が落ちる)。
+  #  - home が OS の側の用意を求める機能 (strata.hostRequirements) が、NixOS の側で有効であること
+  #  - fcitx5 は、NixOS の側と home の側の、ちょうど一方だけで有効にすること (両方真は止める。両方偽は入力方式を使わない構成として通す)
+  # 約束の正本は host-contract.nix。適用の時点の検査 (印) は、mkHost を使わない人のために別に在る。
+  homeConsistency =
+    homeConfig:
+    { config, ... }:
+    {
+      assertions =
+        map (f: {
+          assertion = config.strata.${f}.enable;
+          message = "mkHost に渡した home が OS の側の用意を求める機能 ${f} が、この機械 (NixOS) で有効でない。modules に strata.${f}.enable = true を足す (home 側で ${f} を使わないなら、home の modules で strata.${f}.enable = false にする)";
+        }) homeConfig.strata.hostRequirements
+        ++ [
+          {
+            assertion = !(config.strata.fcitx5.enable && homeConfig.strata.fcitx5.enable);
+            message = "fcitx5 が NixOS の側 (strata.fcitx5.enable) と mkHost に渡した home (strata.fcitx5.enable) の両方で有効。どちらか一方だけにする (入力方式を使わないなら両方 false)";
+          }
+        ];
+    };
+
   mkHost =
     {
       # 呼ぶ側の flake (inputs.self)
@@ -149,6 +171,8 @@ let
         else
           guard x;
 
+      homeOutputs = lib.optionalAttrs (home != null) (mkHome ({ inherit self system; } // home));
+
       outputs = {
         nixosConfigurations.${hostname} = inputs.nixpkgs.lib.nixosSystem {
           inherit system;
@@ -161,10 +185,11 @@ let
               strata.users = users;
             }
           ]
+          ++ lib.optional (home != null) (homeConsistency homeOutputs.homeConfigurations.nixos.config)
           ++ modules;
         };
       }
-      // lib.optionalAttrs (home != null) (mkHome ({ inherit self system; } // home));
+      // homeOutputs;
     in
     lib.mapAttrs (_: checked) outputs;
 in

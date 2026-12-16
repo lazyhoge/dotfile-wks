@@ -2,7 +2,7 @@
 # 部品 (nixosModules.default) を読み、有効にする機能を並べる。
 # ホスト名・stateVersion・ユーザ・hardware・Secure Boot の shim と ESP の位置は、機械の側 (lib.mkHost) が決める。
 
-{ lib, ... }:
+{ config, lib, ... }:
 {
   # ------------------------------------------------------------------
   # このホストで有効にするモジュール
@@ -21,5 +21,8 @@
 
   # ログイン画面で最初に選ばれているセッション (GDM は利用者が最後に選んだものを覚えるので、
   # 一度 GNOME を選ぶと次からは GNOME になる)。
-  services.displayManager.defaultSession = lib.mkDefault "strata-hyprland";
+  # Hyprland を切った機械では項目が無いので、既定の選びに任せる。
+  services.displayManager.defaultSession = lib.mkIf config.strata.hyprland.enable (
+    lib.mkDefault "strata-hyprland"
+  );
 }

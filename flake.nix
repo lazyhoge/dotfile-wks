@@ -443,6 +443,68 @@
           else
             throw "home.username が users に居ないのに評価が通った (または居るのに止まった)";
 
+        # mkHost に home を渡したときの、NixOS の側と home の側の食い違いを、評価の時点で止める (tryEval)。
+        #  - home が頼る機能 (hyprland) を NixOS の側で切ると止まる。両方有効なら通る
+        #  - fcitx5 は NixOS の側と home の側の両方が真なら止まる。一方だけ・両方偽なら通る
+        eval-mkhost-home-consistency =
+          let
+            try =
+              {
+                nixos ? { },
+                home ? { },
+              }:
+              (builtins.tryEval (
+                builtins.unsafeDiscardStringContext
+                  (inputs.self.lib.mkHost {
+                    self = inputs.self;
+                    hostname = "alice-box";
+                    hardware = ./tests/fixtures/hardware-configuration.nix;
+                    stateVersion = "26.05";
+                    users.alice.admin = true;
+                    modules = [
+                      bootloaderForEval
+                      nixos
+                    ];
+                    home = {
+                      username = "alice";
+                      stateVersion = "26.05";
+                      git = {
+                        name = "Alice";
+                        email = "alice@example.invalid";
+                      };
+                      modules = [ home ];
+                    };
+                  }).nixosConfigurations.alice-box.config.system.build.toplevel.drvPath
+              )).success;
+            fcitx5 = v: { strata.fcitx5.enable = v; };
+          in
+          if
+            try { }
+            && !(try { nixos.strata.hyprland.enable = false; })
+            # home 側でも hyprland を切れば (要求が無くなるので) 通る
+            && try {
+              nixos.strata.hyprland.enable = false;
+              home.strata.hyprland.enable = false;
+            }
+            # profile-workstation は home の fcitx5 を既定で有効にする
+            && !(try { nixos = fcitx5 true; })
+            && try {
+              nixos = fcitx5 true;
+              home = fcitx5 false;
+            }
+            && try {
+              nixos = fcitx5 false;
+              home = fcitx5 true;
+            }
+            && try {
+              nixos = fcitx5 false;
+              home = fcitx5 false;
+            }
+          then
+            evalCheck "eval-mkhost-home-consistency" [ ]
+          else
+            throw "mkHost に home を渡したときの NixOS と home の食い違いの検査が、期待どおりに止める・通すになっていない";
+
         # CHANGE-ME の残った mkHome・mkHost は評価が止まる (値を埋めれば通る)。
         eval-change-me =
           let
