@@ -81,5 +81,22 @@ in
         ${lib.getExe stampCheck}
       '';
     }
+
+    {
+      # 適用のたびに、ユーザの D-Bus に起動の登録 (share/dbus-1/services) を読み直させる。
+      # NixOS のユーザの D-Bus (dbus-broker) は登録の置き場を見張らないので、ユーザの systemd が動いたまま
+      # home を当てると、足したパッケージの登録 (portal の裏方など) を知らないままになる
+      # (初めて当ててそのまま Hyprland に入ると、画面共有の裏方が見つからない。tests/nixos-session.nix で確かめた)。
+      # dbus-daemon (Ubuntu など) は自分で見張るので要らないが、読み直しは害が無いので OS で分けない。
+      # ユーザの D-Bus が居ないとき (ログインの外から当てたとき) は何もしない。
+      home.activation.strataReloadUserDbus =
+        lib.hm.dag.entryBetween [ "reloadSystemd" ] [ "installPackages" "linkGeneration" ]
+          ''
+            if [ -S "''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus" ]; then
+              run ${pkgs.systemd}/bin/busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
+                org.freedesktop.DBus ReloadConfig >/dev/null || true
+            fi
+          '';
+    }
   ];
 }

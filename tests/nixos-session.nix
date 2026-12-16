@@ -103,9 +103,8 @@ pkgs.testers.runNixOSTest {
           machine.succeed("test -x " + shlex.quote(exec_line))
 
       with subtest("ログイン画面を再起動して、自動ログインで Hyprland に入る"):
-          # 実機は、home を当ててから (ログアウトして) 入り直す。linger で残った古いユーザの systemd (D-Bus の
-          # 起動の登録を activate より前に読んだもの) を引きずらないよう、入り直しと同じ状態にする
-          machine.succeed("systemctl stop user@" + uid + ".service")
+          # ユーザの systemd (linger) は止めない。home を初めて当てて、ユーザの systemd が動いたまま入る場合を通す
+          # (features/host-os/home.nix の D-Bus の読み直しが無いと、portal の裏方が見つからず判定が落ちる)
           machine.succeed("systemctl restart display-manager.service")
           machine.wait_until_succeeds("pgrep -u " + user + " -f '[H]yprland --watchdog'", timeout=300)
           machine.wait_for_file("/run/user/" + uid + "/wayland-1")
