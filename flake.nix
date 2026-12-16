@@ -77,16 +77,7 @@
           config.allowUnfree = true;
         };
         modules = [
-          inputs.self.homeModules.shell
-          inputs.self.homeModules.git
-          inputs.self.homeModules.ssh
-          inputs.self.homeModules.devtools
-          inputs.self.homeModules.desktop-apps
-          inputs.self.homeModules.wezterm
-          inputs.self.homeModules.hyprland
-          inputs.self.homeModules.browser
-          inputs.self.homeModules.host-os
-          inputs.self.homeModules.fonts
+          inputs.self.homeModules.default
           {
             strata = {
               hostOs = "genericLinux";
@@ -211,37 +202,31 @@
         };
       };
 
-      homeModules = {
-        shell = ./features/shell/home.nix;
-        git = ./features/git/home.nix;
-        ssh = ./features/ssh/home.nix;
-        devtools = ./features/devtools/home.nix;
-        desktop-apps = ./features/desktop-apps/home.nix;
-        wezterm = ./features/wezterm/home.nix;
-        browser = ./features/browser/home.nix;
-        host-os = ./features/host-os/home.nix;
-        fonts = ./features/fonts/home.nix;
-        fcitx5 = ./features/fcitx5/home.nix;
-        hyprland = ./features/hyprland/home;
-        # 全部の機能と host-os を読む。読んだだけでは何も有効にならない (strata.<機能>.enable で有効にする)。
-        # nixosModules.default と対。
-        # 並び (hyprland が host-os・browser・fonts より先) は home.packages の並びを保つため (drvPath を変えない)。
-        default = {
-          imports = [
-            inputs.self.homeModules.shell
-            inputs.self.homeModules.git
-            inputs.self.homeModules.ssh
-            inputs.self.homeModules.devtools
-            inputs.self.homeModules.desktop-apps
-            inputs.self.homeModules.wezterm
-            inputs.self.homeModules.hyprland
-            inputs.self.homeModules.browser
-            inputs.self.homeModules.host-os
-            inputs.self.homeModules.fonts
-            inputs.self.homeModules.fcitx5
-          ];
+      homeModules =
+        let
+          features = {
+            shell = ./features/shell/home.nix;
+            git = ./features/git/home.nix;
+            ssh = ./features/ssh/home.nix;
+            devtools = ./features/devtools/home.nix;
+            desktop-apps = ./features/desktop-apps/home.nix;
+            wezterm = ./features/wezterm/home.nix;
+            browser = ./features/browser/home.nix;
+            host-os = ./features/host-os/home.nix;
+            fonts = ./features/fonts/home.nix;
+            fcitx5 = ./features/fcitx5/home.nix;
+            hyprland = ./features/hyprland/home;
+          };
+        in
+        features
+        // {
+          # 全部の機能と host-os を読む。読んだだけでは何も有効にならない (strata.<機能>.enable で有効にする)。
+          # nixosModules.default と対。一覧は上の features から作り、手で二重に持たない
+          # (読む順は名前の順。順で変わるのは home.packages の並びだけ)。
+          default = {
+            imports = builtins.attrValues features;
+          };
         };
-      };
 
       # ------------------------------------------------------------------
       # 標準の機械 (profiles/workstation)。名前は先頭の username・hostname。
