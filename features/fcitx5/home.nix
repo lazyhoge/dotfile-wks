@@ -5,7 +5,7 @@
   ...
 }:
 
-# home-manager 側の fcitx5 + mozc (NixOS 側 lh.desktop.fcitx5 と、どちらか一方だけを有効にする)。
+# home-manager 側の fcitx5 + mozc (NixOS 側 strata.fcitx5 と、どちらか一方だけを有効にする)。
 #
 # 宣言の置き場は、home-manager の i18n.inputMethod.fcitx5.settings (~/.config/fcitx5 ごと
 # store への symlink にする) を使わず、プロファイルの etc/xdg/fcitx5 に置き、
@@ -15,7 +15,7 @@
 # 宣言は ~/.config 側に負けるので、照合 (hyprland/fcitx5.nix) でずれを知らせる。
 # 値の正本は features/fcitx5/shared.nix。
 let
-  cfg = config.lh.fcitx5;
+  cfg = config.strata.fcitx5;
   shared = import ./shared.nix pkgs;
   iniFormat = pkgs.formats.ini { };
 
@@ -32,8 +32,8 @@ let
   };
 in
 {
-  options.lh.fcitx5 = {
-    enable = lib.mkEnableOption "home-manager 側の fcitx5 + mozc の日本語入力 (NixOS 側の lh.desktop.fcitx5 は無効にする)";
+  options.strata.fcitx5 = {
+    enable = lib.mkEnableOption "home-manager 側の fcitx5 + mozc の日本語入力 (NixOS 側の strata.fcitx5 は無効にする)";
 
     declaredDir = lib.mkOption {
       type = lib.types.str;
@@ -59,7 +59,7 @@ in
       };
     };
 
-    lh.fcitx5 = {
+    strata.fcitx5 = {
       declaredDir = "${configDirs}/fcitx5";
       # 起動は Hyprland の exec-once のまま (理由は hyprland/config.nix)。
       # NixOS が設定した XDG_CONFIG_DIRS の前に足す。Hyprland の設定は $ を変数として読むので、小さな起動スクリプトにする。

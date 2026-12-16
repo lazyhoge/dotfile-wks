@@ -26,7 +26,7 @@
   };
 
   # GitLab の CLI、図の編集 (drawio)、リモートデスクトップ (remmina)。
-  # wireshark はパケットを取る権限が NixOS 側にしか置けないので、ここには入れない (lh.apps.wireshark)。
+  # wireshark はパケットを取る権限が NixOS 側にしか置けないので、ここには入れない (strata.wireshark)。
   home.packages = with pkgs; [
     glab
     drawio

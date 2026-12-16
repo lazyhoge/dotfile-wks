@@ -20,7 +20,7 @@
   ...
 }:
 let
-  cfg = config.lh.hardware.secureBootShim;
+  cfg = config.strata.secureBootShim;
   esp = config.boot.loader.efi.efiSysMountPoint;
   dbCert = "${cfg.pkiBundle}/keys/db/db.pem";
 
@@ -64,7 +64,7 @@ let
   '';
 in
 {
-  options.lh.hardware.secureBootShim = {
+  options.strata.secureBootShim = {
     enable = lib.mkEnableOption "shim と MOK の鎖で動かす lanzaboote の Secure Boot";
 
     loaderDirs = lib.mkOption {

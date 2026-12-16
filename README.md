@@ -45,11 +45,11 @@ firmware の鍵を触れない機械 (BIOS の管理者パスワードが分か�
 
           # ESP の場所は機械に合わせる
           boot.loader.efi.efiSysMountPoint = "/boot/efi";
-          lh.hardware.secureBootShim = {
+          strata.secureBootShim = {
             enable = true;
             loaderDirs = [ "nixos-shim" ];
           };
-          lh.desktop = {
+          strata = {
             audio.enable = true;
             fcitx5.enable = true;
             fonts.enable = true;
@@ -92,29 +92,29 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 
 | 部品 | 中身 |
 | --- | --- |
-| `nixosModules.secure-boot-shim` | `lh.hardware.secureBootShim` と、この flake の input の lanzaboote のモジュール |
-| `nixosModules.{audio,fcitx5,fonts,gnome,hyprland}` | `lh.desktop.<名前>` (PipeWire・fcitx5 + mozc・フォント・GNOME + GDM・Hyprland のログイン画面の項目) |
-| `nixosModules.wireshark` | `lh.apps.wireshark` (Wireshark とパケットを取る権限) |
+| `nixosModules.secure-boot-shim` | `strata.secureBootShim` と、この flake の input の lanzaboote のモジュール |
+| `nixosModules.{audio,fcitx5,fonts,gnome,hyprland}` | `strata.<名前>` (PipeWire・fcitx5 + mozc・フォント・GNOME + GDM・Hyprland のログイン画面の項目) |
+| `nixosModules.wireshark` | `strata.wireshark` (Wireshark とパケットを取る権限) |
 | `nixosModules.core` | locale (日本語)・タイムゾーン (Asia/Tokyo)・gc・NetworkManager・flakes の有効化 |
 | `nixosModules.default` | 上のすべてをまとめたもの |
 
 - `core` の値は flakes の有効化と `trusted-users` (リスト型で、利用者の値に足し合わさる) を除いて `lib.mkDefault` です。利用者の設定で上書きできます
-- `audio` などの機能は import しただけでは何も有効になりません。`lh.desktop.*.enable`・`lh.apps.*.enable` で選びます。`lh.apps.wireshark` は wireshark グループを作るだけなので、使うユーザを `users.users.<name>.extraGroups = [ "wireshark" ]` に入れてください
+- `audio` などの機能は import しただけでは何も有効になりません。`strata.<名前>.enable`・`strata.wireshark.enable` で選びます。`strata.wireshark` は wireshark グループを作るだけなので、使うユーザを `users.users.<name>.extraGroups = [ "wireshark" ]` に入れてください
 
 オプション:
 
 | オプション | 既定 | 意味 |
 | --- | --- | --- |
-| `lh.hardware.secureBootShim.enable` | `false` | 有効にする |
-| `lh.hardware.secureBootShim.loaderDirs` | `[ "nixos-shim" ]` | shim を写した `EFI/` 直下のディレクトリ |
-| `lh.hardware.secureBootShim.pkiBundle` | `"/var/lib/sbctl"` | lanzaboote の鍵の置き場 |
-| `lh.hardware.secureBootShim.configurationLimit` | `5` | ESP に残す世代数 |
-| `lh.desktop.audio.enable` | `false` | PipeWire |
-| `lh.desktop.fcitx5.enable` | `false` | fcitx5 + mozc |
-| `lh.desktop.fonts.enable` | `false` | Noto CJK + UDEV Gothic |
-| `lh.desktop.gnome.enable` | `false` | GNOME + GDM |
-| `lh.desktop.hyprland.enable` | `false` | ログイン画面のセッション一覧に Hyprland (nixpkgs 版) を載せる。中身は home-manager 側。GNOME と併存でき、GDM のセッション選択で切り替える |
-| `lh.apps.wireshark.enable` | `false` | Wireshark (GUI) と、パケットを取る権限 (dumpcap の setcap ラッパと wireshark グループ) |
+| `strata.secureBootShim.enable` | `false` | 有効にする |
+| `strata.secureBootShim.loaderDirs` | `[ "nixos-shim" ]` | shim を写した `EFI/` 直下のディレクトリ |
+| `strata.secureBootShim.pkiBundle` | `"/var/lib/sbctl"` | lanzaboote の鍵の置き場 |
+| `strata.secureBootShim.configurationLimit` | `5` | ESP に残す世代数 |
+| `strata.audio.enable` | `false` | PipeWire |
+| `strata.fcitx5.enable` | `false` | fcitx5 + mozc |
+| `strata.fonts.enable` | `false` | Noto CJK + UDEV Gothic |
+| `strata.gnome.enable` | `false` | GNOME + GDM |
+| `strata.hyprland.enable` | `false` | ログイン画面のセッション一覧に Hyprland (nixpkgs 版) を載せる。中身は home-manager 側。GNOME と併存でき、GDM のセッション選択で切り替える |
+| `strata.wireshark.enable` | `false` | Wireshark (GUI) と、パケットを取る権限 (dumpcap の setcap ラッパと wireshark グループ) |
 
 ### secure-boot-shim の前提
 
@@ -128,20 +128,20 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 | 部品 | 中身 |
 | --- | --- |
 | `homeModules.shell` | zsh (補完・色付け・履歴検索)・fzf・eza・starship |
-| `homeModules.git` | `programs.git` の共通の設定。**名前とメールは含まない** (利用者が `programs.git.settings.user` で設定)。`lh.git.signingKey` に公開鍵のパスを入れると SSH 署名を有効にする (既定は署名しない) |
+| `homeModules.git` | `programs.git` の共通の設定。**名前とメールは含まない** (利用者が `programs.git.settings.user` で設定)。`strata.git.signingKey` に公開鍵のパスを入れると SSH 署名を有効にする (既定は署名しない) |
 | `homeModules.ssh` | `programs.ssh` の共通の設定 (`AddKeysToAgent`・github.com のみ)。agent は GNOME の gcr-ssh-agent を使い、`SSH_AUTH_SOCK` を zsh にも届ける |
-| `homeModules.develop` | VS Code と拡張 (direnv を含む)・direnv (nix-direnv)・glab・drawio・remmina・端末の道具 (ripgrep・fd・bat・jq・btop・gh・zoxide)・neovim (`EDITOR`・`vi`・`vim`)。wireshark は NixOS 側 (`lh.apps.wireshark`) |
+| `homeModules.develop` | VS Code と拡張 (direnv を含む)・direnv (nix-direnv)・glab・drawio・remmina・端末の道具 (ripgrep・fd・bat・jq・btop・gh・zoxide)・neovim (`EDITOR`・`vi`・`vim`)。wireshark は NixOS 側 (`strata.wireshark`) |
 | `homeModules.wezterm` | WezTerm (日本語フォント) |
 | `homeModules.hyprland` | Hyprland のデスクトップ一式 (waybar・rofi・mako・cliphist・udiskie・カーソル・テーマ・portal・fcitx5 の宣言との照合) |
 | `homeModules.browser` | Vivaldi (Wayland ネイティブ・fcitx5 で日本語入力。unfree) |
-| `homeModules.host-os` | `lh.base` (`nixos` か `generic`)。`generic` (Ubuntu など NixOS 以外) では `targets.genericLinux` と GPU の設定を有効にし、どちらでも、`lh.base` と実際の OS が食い違うと activation で止める |
-| `homeModules.fonts` | フォント (Noto CJK + UDEV Gothic) と既定のフォント。一覧は NixOS の `lh.desktop.fonts` と共通 (`features/fonts/shared.nix`) |
-| `homeModules.fcitx5` | `lh.fcitx5.enable`。fcitx5 + mozc を home-manager 側に置く。NixOS の `lh.desktop.fcitx5` とはどちらか一方だけ有効にする |
+| `homeModules.host-os` | `strata.hostOs` (`nixos` か `generic`)。`generic` (Ubuntu など NixOS 以外) では `targets.genericLinux` と GPU の設定を有効にし、どちらでも、`strata.hostOs` と実際の OS が食い違うと activation で止める |
+| `homeModules.fonts` | フォント (Noto CJK + UDEV Gothic) と既定のフォント。一覧は NixOS の `strata.fonts` と共通 (`features/fonts/shared.nix`) |
+| `homeModules.fcitx5` | `strata.fcitx5.enable`。fcitx5 + mozc を home-manager 側に置く。NixOS の `strata.fcitx5` とはどちらか一方だけ有効にする |
 | `homeModules.dev` | shell・git・ssh・develop・wezterm をまとめたもの (デスクトップには依存しない。hyprland・browser は含まない) |
 
 ### Hyprland
 
-`lh.desktop.hyprland.enable = true` (NixOS) と `homeModules.hyprland` (home-manager) で入ります。
+`strata.hyprland.enable = true` (NixOS) と `homeModules.hyprland` (home-manager) で入ります。
 
 - **NixOS は「この機械で Hyprland にログインできる」ことだけ**を持ちます (`services.displayManager.sessionPackages` と、GNOME が無くても要る `hardware.graphics`・polkit・XWayland・dconf)。`programs.hyprland` は使いません
 - **デスクトップの中身は home-manager** が持ちます。Hyprland 本体の設定・portal (`xdg-desktop-portal-hyprland` と `-gtk`)・waybar などです。portal は home-manager の `xdg.portal` が `~/.nix-profile` に置き、`NIX_XDG_DESKTOP_PORTAL_DIR` (systemd のユーザの環境) で指します
@@ -171,7 +171,7 @@ GNOME は残るので、ログイン画面 (GDM) の歯車でセッションを 
 agent は NixOS の `services.gnome.gcr-ssh-agent` (GNOME と一緒に有効になる。無い構成では自分で有効にする) を使い、
 `programs.ssh.startAgent` は有効にしません (同時には有効にできません)。
 
-`homeModules.git` の `lh.git.signingKey` に公開鍵のパスを入れると、コミットに SSH 署名を付けます (標準の機械では `~/.ssh/id_ed25519.pub`)。
+`homeModules.git` の `strata.git.signingKey` に公開鍵のパスを入れると、コミットに SSH 署名を付けます (標準の機械では `~/.ssh/id_ed25519.pub`)。
 鍵はリポジトリに置かず、**機械で最初に作ります**。
 
 ```sh
@@ -181,15 +181,15 @@ ssh-keygen -t ed25519 -C <この機械の名前>
 nix run ~/.dotfile#switch   # (機械ごとの flake) allowed_signers が鍵から作られる
 ```
 
-- 鍵が無いうちは、`lh.git.signingKey` を入れていると **commit が署名で落ちます** (`No such file` など)。
-  回避は、鍵を作るまで `git -c commit.gpgsign=false commit ...` で打つか、機械ごとの flake の `homeModules` で `lh.git.signingKey = lib.mkForce null;` を足す (署名しない) ことです
+- 鍵が無いうちは、`strata.git.signingKey` を入れていると **commit が署名で落ちます** (`No such file` など)。
+  回避は、鍵を作るまで `git -c commit.gpgsign=false commit ...` で打つか、機械ごとの flake の `homeModules` で `strata.git.signingKey = lib.mkForce null;` を足す (署名しない) ことです
 - `allowed_signers` (`~/.config/git/allowed_signers`) は home-manager の適用時に公開鍵から作ります。鍵を作る前に適用した場合は、作ったあとにもう一度適用してください
 
 ### direnv・glab・端末の道具
 
 `homeModules.develop` は direnv (nix-direnv 付き。zsh への組み込みは home-manager の既定) と glab (GitLab の CLI) を入れます。
 `.envrc` に `use flake` と書いて `direnv allow` します。
-VS Code には direnv の拡張 (`mkhl.direnv`) も入ります。端末の道具として ripgrep・fd・bat・jq・btop・gh・zoxide (zsh に組み込み)・neovim (`EDITOR`、`vi`・`vim` の別名) も入ります。drawio と remmina も入り、Wireshark は NixOS の `lh.apps.wireshark` で入れます。
+VS Code には direnv の拡張 (`mkhl.direnv`) も入ります。端末の道具として ripgrep・fd・bat・jq・btop・gh・zoxide (zsh に組み込み)・neovim (`EDITOR`、`vi`・`vim` の別名) も入ります。drawio と remmina も入り、Wireshark は NixOS の `strata.wireshark` で入れます。
 
 ### 試験
 
@@ -243,7 +243,7 @@ tests/fixtures/hardware-configuration.nix  flake.nix の評価用の機械が使
 .github/workflows/check.yml                CI (nix flake check・gitleaks・Ubuntu の上に ひな形から実際に当てる試験)
 ```
 
-`lh.hardware.secureBootShim` のオプション:
+`strata.secureBootShim` のオプション:
 
 | オプション | 既定 | 意味 |
 | --- | --- | --- |
@@ -356,7 +356,7 @@ nix run .#switch
 
 ### 入口の選び方 (`nix run .#switch`)
 
-`nix run .#switch` は `/etc/NIXOS` があれば `.#nixos` (`lh.base = "nixos"`)、無ければ `.#generic` (`lh.base = "generic"`) を選び、
+`nix run .#switch` は `/etc/NIXOS` があれば `.#nixos` (`strata.hostOs = "nixos"`)、無ければ `.#generic` (`strata.hostOs = "generic"`) を選び、
 この flake が lock した home-manager で `home-manager switch --flake <この flake>#<選んだ名前>` を打ちます。追加の引数はそのまま渡します
 (例: `nix run .#switch -- -b backup`)。`nix run ~/.dotfile#switch` でも動きます。
 
@@ -365,9 +365,9 @@ nix run .#switch
 
 ### fcitx5 と フォントの置き場 (試し)
 
-- フォントは NixOS (`lh.desktop.fonts`。GDM など、ユーザの外で描くものに要る) と home-manager (`homeModules.fonts`) の両方に入れます。
+- フォントは NixOS (`strata.fonts`。GDM など、ユーザの外で描くものに要る) と home-manager (`homeModules.fonts`) の両方に入れます。
   一覧は `features/fonts/shared.nix` の1か所で、同じ package なので store では重なりません
-- fcitx5 は home-manager (`lh.fcitx5.enable`) に試しに移してあります。`profile` の宣言はプロファイルの `etc/xdg/fcitx5` に置き、
+- fcitx5 は home-manager (`strata.fcitx5.enable`) に試しに移してあります。`profile` の宣言はプロファイルの `etc/xdg/fcitx5` に置き、
   起動のとき `XDG_CONFIG_DIRS` で渡します (NixOS の `/etc/xdg/fcitx5` と同じ形)。home-manager の `i18n.inputMethod.fcitx5.settings` は使いません。
   `~/.config/fcitx5` ごと読み取り専用の symlink になり、fcitx5 が毎回書き戻す `profile` が全部失敗するためです
 - 起動は Hyprland の `exec-once` のまま (`lh-fcitx5` が `XDG_CONFIG_DIRS` を足して fcitx5 を起動)。home-manager の `fcitx5-daemon` ユニットは自動起動しません
@@ -377,16 +377,16 @@ nix run .#switch
 
 ```nix
 # profiles/workstation/nixos.nix
-lh.desktop.fcitx5.enable = true;   # false から
+strata.fcitx5.enable = true;   # false から
 # profiles/workstation/home.nix
-lh.fcitx5.enable = false;          # true から
+strata.fcitx5.enable = false;          # true から
 ```
 
-(NixOS 側の `i18n.inputMethod.enable = false` の上書きは、`lh.desktop.fcitx5.enable` に連動して外れます。)
+(NixOS 側の `i18n.inputMethod.enable = false` の上書きは、`strata.fcitx5.enable` に連動して外れます。)
 
 ## NixOS 以外 (Ubuntu) で使う
 
-home-manager の設定は同じものを使え、土台の OS に合わせて自動で切り替わります (`lh.base = "generic"`)。
+home-manager の設定は同じものを使え、土台の OS に合わせて自動で切り替わります (`strata.hostOs = "generic"`)。
 
 1. **Nix を入れる** (公式のインストーラ、multi-user):
 
@@ -439,7 +439,7 @@ home-manager の設定は同じものを使え、土台の OS に合わせて自
 
 - **Secure Boot (shim・MOK・lanzaboote):** NixOS の boot の仕組みなので、Ubuntu では要らない (Ubuntu 自身の shim を使う)
 - **ログイン画面 (GDM の設定):** Ubuntu のログイン画面に任せる。Hyprland の項目だけ上の手順で足す
-- **wireshark の権限:** NixOS の `lh.apps.wireshark` (setcap ラッパと wireshark グループ) は持っていけない。Ubuntu では `apt install wireshark` で
+- **wireshark の権限:** NixOS の `strata.wireshark` (setcap ラッパと wireshark グループ) は持っていけない。Ubuntu では `apt install wireshark` で
   `dumpcap` の権限を付けるか、`sudo dpkg-reconfigure wireshark-common` で一般ユーザに許可する
 
 ## 注意

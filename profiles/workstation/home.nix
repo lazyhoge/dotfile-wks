@@ -24,8 +24,8 @@
     stateVersion = "26.05";
   };
 
-  # fcitx5 は home-manager 側に置く (試し)。NixOS 側 lh.desktop.fcitx5 とはどちらか一方だけ有効にする。
-  lh.fcitx5.enable = true;
+  # fcitx5 は home-manager 側に置く (試し)。NixOS 側 strata.fcitx5 とはどちらか一方だけ有効にする。
+  strata.fcitx5.enable = true;
 
   # git の名前とメールは mkMachine の引数 git から受ける (部品の git.nix には入れない)
   programs.git.settings.user = {
@@ -34,7 +34,7 @@
 
   # git の署名鍵 (この機械で `ssh-keygen -t ed25519` して作る。README の「ssh と git の署名」)。
   # 鍵が無い間はコミットが署名で落ちる。
-  lh.git.signingKey = "${config.home.homeDirectory}/.ssh/id_ed25519.pub";
+  strata.git.signingKey = "${config.home.homeDirectory}/.ssh/id_ed25519.pub";
 
   # home-managerで管理する設定
   programs.home-manager.enable = true; # home-manager自身でhome-managerを有効化

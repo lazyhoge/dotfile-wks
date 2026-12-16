@@ -5,11 +5,10 @@
   ...
 }:
 let
-  cfg = config.lh.apps.wireshark;
+  cfg = config.strata.wireshark;
 in
 {
-  options.lh.apps.wireshark.enable =
-    lib.mkEnableOption "Wireshark (GUI) と、パケットを取る権限 (wireshark グループ)";
+  options.strata.wireshark.enable = lib.mkEnableOption "Wireshark (GUI) と、パケットを取る権限 (wireshark グループ)";
 
   config = lib.mkIf cfg.enable {
     # パケットを取る dumpcap は setcap 付きのラッパ (security.wrappers) が要り、これは

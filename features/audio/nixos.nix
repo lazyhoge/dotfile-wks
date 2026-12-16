@@ -1,9 +1,9 @@
 { config, lib, ... }:
 let
-  cfg = config.lh.desktop.audio;
+  cfg = config.strata.audio;
 in
 {
-  options.lh.desktop.audio.enable = lib.mkEnableOption "PipeWire によるオーディオ";
+  options.strata.audio.enable = lib.mkEnableOption "PipeWire によるオーディオ";
 
   config = lib.mkIf cfg.enable {
     services.pulseaudio.enable = false;

@@ -1,4 +1,4 @@
-# fcitx5 の宣言の正本 (NixOS の lh.desktop.fcitx5 と home-manager の homeModules.fcitx5 が読む)。
+# fcitx5 の宣言の正本 (NixOS の strata.fcitx5 と home-manager の homeModules.fcitx5 が読む)。
 # pkgs を受け取り、{ addons; inputMethod; } を返す。inputMethod は profile の中身。
 pkgs: {
   addons = with pkgs; [

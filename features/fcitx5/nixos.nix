@@ -5,13 +5,13 @@
   ...
 }:
 let
-  cfg = config.lh.desktop.fcitx5;
+  cfg = config.strata.fcitx5;
   shared = import ./shared.nix pkgs;
 in
 {
-  options.lh.desktop.fcitx5.enable = lib.mkEnableOption "fcitx5 + mozc の日本語入力";
+  options.strata.fcitx5.enable = lib.mkEnableOption "fcitx5 + mozc の日本語入力";
 
-  # home-manager 側 (homeModules.fcitx5, lh.fcitx5.enable) と、どちらか一方だけを有効にする。
+  # home-manager 側 (homeModules.fcitx5, strata.fcitx5.enable) と、どちらか一方だけを有効にする。
   config = lib.mkIf cfg.enable {
     i18n.inputMethod = {
       enable = true;

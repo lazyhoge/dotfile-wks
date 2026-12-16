@@ -57,16 +57,14 @@
             };
             boot.loader.efi.efiSysMountPoint = "/boot/efi";
 
-            lh = {
-              hardware.secureBootShim.enable = true;
-              desktop = {
-                audio.enable = true;
-                fcitx5.enable = true;
-                fonts.enable = true;
-                gnome.enable = true;
-                hyprland.enable = true;
-              };
-              apps.wireshark.enable = true;
+            strata = {
+              secureBootShim.enable = true;
+              audio.enable = true;
+              fcitx5.enable = true;
+              fonts.enable = true;
+              gnome.enable = true;
+              hyprland.enable = true;
+              wireshark.enable = true;
             };
 
             users.users.example-user.isNormalUser = true;
@@ -91,7 +89,7 @@
               homeDirectory = "/home/example-user";
               stateVersion = "26.05";
             };
-            lh.base = "generic";
+            strata.hostOs = "generic";
             programs.git.settings.user = {
               name = "Example User";
               email = "user@example.invalid";

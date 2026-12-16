@@ -56,7 +56,7 @@ in
             };
             modules = [
               ../profiles/workstation/home.nix
-              { lh.base = base; }
+              { strata.hostOs = base; }
             ]
             ++ homeModules;
           }
@@ -107,7 +107,7 @@ in
       );
 
       # 単独の home-manager。NixOS の switch とは別に当てる。
-      # 中身の部品は同じで、違いは lh.base (土台の OS) だけ。
+      # 中身の部品は同じで、違いは strata.hostOs (土台の OS) だけ。
       #   nixos: NixOS の上。 generic: Ubuntu など NixOS 以外の上。
       # どちらを選ぶかは `nix run .#switch` が /etc/NIXOS で自動で決める。
       homeConfigurations = {

@@ -6,8 +6,8 @@
 }:
 
 # fcitx5 の設定の正本は modules/shared/fcitx5-settings.nix で、宣言は NixOS 側
-# (lh.desktop.fcitx5。/etc/xdg/fcitx5/) か home-manager 側 (lh.fcitx5。プロファイルの
-# etc/xdg/fcitx5/ を XDG_CONFIG_DIRS で渡す) に書き出される。どちらかは lh.fcitx5.declaredDir が示す。
+# (strata.fcitx5。/etc/xdg/fcitx5/) か home-manager 側 (strata.fcitx5。プロファイルの
+# etc/xdg/fcitx5/ を XDG_CONFIG_DIRS で渡す) に書き出される。どちらかは strata.fcitx5.declaredDir が示す。
 # ただし fcitx5 は ~/.config/fcitx5/ に同名の
 # ファイルがあるとそちらだけを読み、profile は毎回そこへ書き戻す。
 # なので switch のたびに両者の中身を照合し、ずれていたら差分を出して知らせる。
@@ -30,7 +30,7 @@ let
       gawk
     ];
     text = ''
-      declared=${config.lh.fcitx5.declaredDir}
+      declared=${config.strata.fcitx5.declaredDir}
       user="''${XDG_CONFIG_HOME:-$HOME/.config}/fcitx5"
       # 宣言の側が無い・空なら、照合できないまま成功にせず知らせる
       # (NixOS 側の宣言が外れても、~/.config 側だけで fcitx5 は動き続けるので気づけない)。

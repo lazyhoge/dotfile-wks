@@ -5,11 +5,10 @@
   ...
 }:
 let
-  cfg = config.lh.desktop.hyprland;
+  cfg = config.strata.hyprland;
 in
 {
-  options.lh.desktop.hyprland.enable =
-    lib.mkEnableOption "Hyprland をログイン画面のセッション一覧に載せる (中身は home-manager の homeModules.hyprland)";
+  options.strata.hyprland.enable = lib.mkEnableOption "Hyprland をログイン画面のセッション一覧に載せる (中身は home-manager の homeModules.hyprland)";
 
   config = lib.mkIf cfg.enable {
     # 役割分担:

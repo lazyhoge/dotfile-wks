@@ -6,7 +6,7 @@
   ...
 }:
 let
-  cfg = config.lh.base;
+  cfg = config.strata.hostOs;
   # 実行時に /etc/NIXOS の場所を差し替えられる (試験用)。
   check = pkgs.writeShellScript "lh-base-check" ''
     marker="''${LH_NIXOS_MARKER:-/etc/NIXOS}"
@@ -21,7 +21,7 @@ let
   '';
 in
 {
-  options.lh.base = lib.mkOption {
+  options.strata.hostOs = lib.mkOption {
     type = lib.types.enum [
       "nixos"
       "generic"

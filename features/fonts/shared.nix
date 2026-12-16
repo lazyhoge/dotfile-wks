@@ -1,4 +1,4 @@
-# フォントの一覧と既定のフォントの正本 (NixOS の lh.desktop.fonts と home-manager の homeModules.fonts が読む)。
+# フォントの一覧と既定のフォントの正本 (NixOS の strata.fonts と home-manager の homeModules.fonts が読む)。
 # pkgs を受け取り、{ packages; defaultFonts; } を返す。
 pkgs: {
   packages = with pkgs; [

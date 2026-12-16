@@ -1,6 +1,6 @@
 # git の共通の設定。名前とメールは含まない (利用者が programs.git.settings.user で設定する)。
 #
-# 署名 (任意): lh.git.signingKey に SSH の公開鍵のパスを入れると、コミットに SSH 署名を付ける。
+# 署名 (任意): strata.git.signingKey に SSH の公開鍵のパスを入れると、コミットに SSH 署名を付ける。
 # 鍵はその機械で作る (ssh-keygen -t ed25519)。リポジトリには置かない。
 {
   config,
@@ -8,12 +8,12 @@
   ...
 }:
 let
-  cfg = config.lh.git;
+  cfg = config.strata.git;
   email = config.programs.git.settings.user.email or "";
   allowedSigners = "${config.xdg.configHome}/git/allowed_signers";
 in
 {
-  options.lh.git.signingKey = lib.mkOption {
+  options.strata.git.signingKey = lib.mkOption {
     type = lib.types.nullOr lib.types.str;
     default = null;
     example = "/home/alice/.ssh/id_ed25519.pub";
@@ -37,7 +37,7 @@ in
       assertions = [
         {
           assertion = email != "";
-          message = "lh.git.signingKey を使うには programs.git.settings.user.email が要る (allowed_signers の持ち主の名前に使う)";
+          message = "strata.git.signingKey を使うには programs.git.settings.user.email が要る (allowed_signers の持ち主の名前に使う)";
         }
       ];
 

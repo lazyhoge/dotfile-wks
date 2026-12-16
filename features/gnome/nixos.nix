@@ -1,9 +1,9 @@
 { config, lib, ... }:
 let
-  cfg = config.lh.desktop.gnome;
+  cfg = config.strata.gnome;
 in
 {
-  options.lh.desktop.gnome.enable = lib.mkEnableOption "GNOME デスクトップ環境 (GDM)";
+  options.strata.gnome.enable = lib.mkEnableOption "GNOME デスクトップ環境 (GDM)";
 
   config = lib.mkIf cfg.enable {
     # gdm / gnome は 26.05 で services.xserver の下から外れた。
