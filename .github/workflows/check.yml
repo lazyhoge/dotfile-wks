@@ -50,6 +50,10 @@ jobs:
           /usr/bin/dbus-run-session -- nix run .#switch -- -b backup 2>&1 | tee switch.log
           grep -q 'ホストの OS = genericLinux' switch.log
 
+          # OS の側の印 (/etc/strata/host.json) が無い runner なので、警告が出て、適用は通る (既定は警告だけ)
+          grep -q 'OS の側の印が無い' switch.log
+          grep -q 'sudo strata-setup-host' switch.log
+
           # 当たった結果を確かめる
           test "$(git config --global user.name)" = "CI"
           test -e "$HOME/.local/state/nix/profiles/home-manager"

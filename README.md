@@ -154,9 +154,9 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 
 `strata.hyprland.enable = true` (NixOS) と、home-manager 側の `strata.hyprland.enable = true` (`homeModules.hyprland`) で入ります。
 
-- **NixOS は「この機械で Hyprland にログインできる」ことだけ**を持ちます (`services.displayManager.sessionPackages` と、GNOME が無くても要る `hardware.graphics`・polkit・XWayland・dconf)。`programs.hyprland` は使いません
-- **デスクトップの中身は home-manager** が持ちます。Hyprland 本体の設定・portal (`xdg-desktop-portal-hyprland` と `-gtk`)・waybar などです。portal は home-manager の `xdg.portal` が `~/.nix-profile` に置き、`NIX_XDG_DESKTOP_PORTAL_DIR` (systemd のユーザの環境) で指します
-- 両方とも同じ nixpkgs の `hyprland` を使います。食い違わないことは `nix flake check` の `hyprland-same-package` が確かめます
+- **NixOS は「この機械で Hyprland にログインできる」ことだけ**を持ちます (ログイン画面の項目 `strata-hyprland` を `services.displayManager.sessionPackages` に出す。GNOME が無くても要る `hardware.graphics`・polkit・XWayland・dconf と、`udisks2`・`gcr-ssh-agent` の常駐)。`programs.hyprland` は使いません
+- **デスクトップの中身は home-manager** が持ちます。Hyprland 本体の設定・portal・polkit の確認ダイアログ (`hyprpolkitagent`)・waybar などです。portal の窓口と裏方は `systemd.user.packages` で `~/.local/share/systemd/user` に置くので、NixOS でも Ubuntu でも Nix のものが動きます
+- **ログイン画面の項目は版を持ちません。** `Exec` は、ユーザの home-manager の現在の世代の `strata-hyprland-session` を起動するだけです (`~/.local/state/home-manager/gcroots/current-home/home-path/bin/`)。Hyprland の版は home が決め、OS の側は home の更新に追従しません。`strata-hyprland-session` は、Nix と home-manager の環境を読み、`SSH_AUTH_SOCK` が空か配布元の gpg-agent の既定の受付なら gcr の受付に付け替えて、`start-hyprland` を起動します
 - `NIXOS_OZONE_WL=1` は Hyprland の `env` で渡します (GNOME のセッションには効かせないため)
 
 GNOME は残るので、ログイン画面 (GDM) の歯車でセッションを `Hyprland` に切り替えてください。
@@ -175,6 +175,26 @@ GNOME は残るので、ログイン画面 (GDM) の歯車でセッションを 
 | `Print` / `Super+Shift+S` | 範囲を選んでスクリーンショット |
 
 画面の解像度や配置は `nwg-displays` で設定します (`~/.config/hypr/monitors.conf` に書き出され、Nix の管理外で残ります)。
+
+### 層の間の約束 (OS の側が用意するもの)
+
+home が自分で持てるものは home が持ちます (portal・polkit の agent・セッションの入口・ssh の agent の付け替え)。
+root でしか用意できないものだけが、OS の側と home の間の約束として残ります。今は **Hyprland のログイン画面の項目** (と、NixOS 以外では GPU の初回設定) だけです。
+
+| | NixOS | NixOS 以外 (Ubuntu など) |
+| --- | --- | --- |
+| 用意するもの | `strata.hyprland.enable = true` (機械の flake) | `sudo strata-setup-host` を1回 (home が `strata.hostOs = "genericLinux"` のとき入る) |
+| 項目の置き場 | `services.displayManager.sessionPackages` | `/usr/local/share/wayland-sessions/strata-hyprland.desktop` |
+| 印 | `/etc/strata/host.json` を NixOS が置く (有効な機能から作る) | `strata-setup-host` が置く |
+
+- **印** `/etc/strata/host.json` は `{ "contract": 1, "features": [ "hyprland" ] }` で、OS の側が用意した機能の名前を並べます。約束の正本は `lib/host-contract.nix` です
+- **使う側の宣言**: home の機能は、OS の側の用意が要るとき `strata.hostRequirements` (内部の option) に自分の名前を足します (今は hyprland だけ)
+- **適用の時点の検査**: home-manager の適用 (`nix run .#switch`) の最初に、印を読んで `strata.hostRequirements` が全部在るかを見ます。足りなければ、何が足りないかと直し方を出します。
+  既定は警告だけで適用は続けます (共有の機械で、root を持たないユーザが自分の home を当てられなくなるのを避けるため)。`strata.strictHostCheck = true` で失敗にします。
+  印の場所は環境変数 `STRATA_HOST_STAMP` で差し替えられます (試験用)
+- **評価の時点の検査**: `lib.mkHost` に `home` を渡すと、home が頼る機能が NixOS の側で有効でないとき、評価が分かる文言で止まります。
+  fcitx5 は NixOS の側と home の側の**ちょうど一方**だけで有効にします (両方有効なら評価が止まる。入力方式を使わないなら両方 false)
+- **機能を足すとき**: `lib/host-contract.nix` の `features` と、`features/host-os/setup-host.nix` の `provisioners` に足します (後者を忘れると評価が落ちます)
 
 ### ssh と git の署名
 
@@ -206,6 +226,7 @@ nix run ~/.dotfile#switch   # (自分の flake) allowed_signers が鍵から作�
 
 `nix flake check` は、`lib.mkHome`・`lib.mkHost` を別の値 (alice) で呼んだ評価 (`eval-mkhome`・`eval-mkhost-*`。値の反映・Secure Boot の shim を使わない機械・users のグループ・`home.username` が `users` に居ないときの停止・CHANGE-ME の停止) と、部品だけで組んだ `nixosConfigurations.parts-only` と `homeConfigurations.parts-only`
 (`specialArgs` なし、ダミーの hardware と仮のユーザ) の評価を通します。実機では使いません。
+層の間の約束も試験します (`nixos-host-stamp`・`host-stamp-check`・`setup-host`・`hyprland-session-entry`・`eval-mkhost-home-consistency`。印・検査・`strata-setup-host`・ログイン画面の項目・mkHost の食い違いの停止)。
 
 ## 標準の機械 (profiles/workstation)
 
@@ -247,12 +268,13 @@ MOK に登録する鍵は、lanzaboote の `pkiBundle` の db 鍵 (`/var/lib/sbc
 ```
 flake.nix                                  nixosModules / homeModules (部品) / lib / templates / nixosConfigurations.{<hostname>,parts-only} / homeConfigurations.{nixos,genericLinux,parts-only} / apps.switch / checks
 lib/default.nix                             lib.mkHome (ユーザの単位)・lib.mkHost (機械の単位) の組み立ての関数
+lib/host-contract.nix                        層の間の約束の正本 (印の形・約束に載る機能・適用の時点の検査)
 templates/home/                            ユーザの flake のひな形 (flake.nix)
 templates/host/                            機械の flake のひな形 (flake.nix・hardware-configuration.nix)
 profiles/workstation/                      標準の役割 (nixos.nix・home.nix。strata.* の有効化・署名の鍵)。名前・値を受け取らない素のモジュール。名前・hardware・git・shim は mkHome・mkHost の側
 features/<機能>/                           機能ごとの部品。nixos.nix・home.nix・shared.nix (NixOS と home-manager が同じ値を読む定義)。core/nixos/ は全ホスト共通の設定
 tests/fixtures/hardware-configuration.nix  flake.nix の評価用の機械が使う仮の hardware
-.github/workflows/check.yml                CI (nix flake check・gitleaks・Ubuntu の上に ひな形 home を実際に当てる試験・ひな形 host から作った flake の評価)
+.github/workflows/check.yml                CI (nix flake check・gitleaks・Ubuntu の上に ひな形 home を実際に当てる試験 (印が無い警告を含む)・ひな形 host から作った flake の評価)
 ```
 
 `strata.secureBootShim` のオプション:
@@ -323,6 +345,8 @@ nix flake init -t github:lazyhoge/strata#home
 # 3. home-manager を当てる (NixOS なら nixos、それ以外なら genericLinux を自動で選ぶ)
 nix run .#switch
 ```
+
+Hyprland を使うなら、Ubuntu では `sudo strata-setup-host` を1回打ちます (GPU の初回設定とログイン画面の項目。「[層の間の約束](#層の間の約束-os-の側が用意するもの)」)。
 
 Nix を入れるところから、GPU・zsh・ログイン画面の設定までは「[NixOS 以外 (Ubuntu) で使う](#nixos-以外-ubuntu-で使う)」を見てください。
 
@@ -482,8 +506,9 @@ home-manager の設定は同じものを使え、ホストの OS に合わせて
    ```
 
    既存の `~/.config` のファイルと衝突したら `nix run .#switch -- -b backup` で退避します
-5. **GPU の初回設定** (sudo で1回)。switch の最後に home-manager が `non-nixos-gpu-setup` を使う指示を出すので、そのとおりに打つ
-   (GPU の driver が変わったときも、同じ指示が出る)
+5. **OS の側の用意** (sudo で1回): `sudo strata-setup-host`。GPU の初回設定 (`non-nixos-gpu-setup`)・ログイン画面の項目 (`/usr/local/share/wayland-sessions/strata-hyprland.desktop`)・印 (`/etc/strata/host.json`) を置きます。何度打っても同じ結果です。
+   sudo が `strata-setup-host` を見つけないときは、switch が出す警告の絶対パスで打ちます。GPU の driver が変わったときも、同じコマンドを打ち直します。
+   打つ前に switch すると、「OS の側の印が無い」という警告が出ます (適用は続きます。`strata.strictHostCheck = true` で失敗にできます)
 6. **zsh をログインシェルにする:**
 
    ```sh
@@ -492,18 +517,7 @@ home-manager の設定は同じものを使え、ホストの OS に合わせて
    chsh -s <そのパス>
    ```
 
-7. **Hyprland をログイン画面に出す。** `/usr/share/wayland-sessions/hyprland.desktop` を作る
-   (Exec は home-manager の profile の `start-hyprland`。パスは `command -v start-hyprland` で確かめる):
-
-   ```ini
-   [Desktop Entry]
-   Name=Hyprland
-   Comment=home-manager の Hyprland
-   Exec=/home/<username>/.nix-profile/bin/start-hyprland
-   Type=Application
-   ```
-
-8. **Ubuntu の ibus と fcitx5 が両方動かないようにする。** `im-config -n fcitx5` を打つ (または「言語サポート」の
+7. **Ubuntu の ibus と fcitx5 が両方動かないようにする。** `im-config -n fcitx5` を打つ (または「言語サポート」の
    キーボード入力メソッドを `fcitx5` か `none` にする)。`~/.xinputrc` の `run_im` が ibus のままだと、`GTK_IM_MODULE` などが ibus を指す。
    GNOME のセッションでは gnome-shell が ibus を使うので、Hyprland のセッションだけ fcitx5 にしたいなら、GNOME 側は触らない。
    fcitx5 の起動は Hyprland の `exec-once` (`strata-fcitx5`)
@@ -511,7 +525,7 @@ home-manager の設定は同じものを使え、ホストの OS に合わせて
 ### 持っていけないもの
 
 - **Secure Boot (shim・MOK・lanzaboote):** NixOS の boot の仕組みなので、Ubuntu では要らない (Ubuntu 自身の shim を使う)
-- **ログイン画面 (GDM の設定):** Ubuntu のログイン画面に任せる。Hyprland の項目だけ上の手順で足す
+- **ログイン画面 (GDM の設定):** Ubuntu のログイン画面に任せる。Hyprland の項目は `strata-setup-host` が足す
 - **wireshark の権限:** NixOS の `strata.wireshark` (setcap ラッパと wireshark グループ) は持っていけない。Ubuntu では `apt install wireshark` で
   `dumpcap` の権限を付けるか、`sudo dpkg-reconfigure wireshark-common` で一般ユーザに許可する
 
