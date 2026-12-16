@@ -1,5 +1,5 @@
 {
-  description = "Secure Boot を有効のまま shim と MOK で lanzaboote を起動するための NixOS・home-manager の部品集 (profiles/workstation はその使用例)";
+  description = "strata: NixOS・home-manager の部品集 (Secure Boot を有効のまま shim と MOK で lanzaboote を起動する部品を含む。profiles/workstation はその使用例)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
@@ -94,7 +94,7 @@
               homeDirectory = "/home/example-user";
               stateVersion = "26.05";
             };
-            strata.hostOs = "generic";
+            strata.hostOs = "genericLinux";
             programs.git.settings.user = {
               name = "Example User";
               email = "user@example.invalid";
@@ -110,7 +110,7 @@
       templates = {
         machine = {
           path = ./templates/machine;
-          description = "機械ごとの flake (base を読み、名前・hardware・追加のモジュールだけを持つ)";
+          description = "機械ごとの flake (strata を読み、名前・hardware・追加のモジュールだけを持つ)";
         };
         default = inputs.self.templates.machine;
       };
@@ -184,7 +184,7 @@
 
       # ------------------------------------------------------------------
       # 標準の機械 (profiles/workstation)。名前は先頭の username・hostname。
-      # nixosConfigurations.<hostname>・homeConfigurations.{nixos,generic}・apps.switch は lib.mkMachine が返す。
+      # nixosConfigurations.<hostname>・homeConfigurations.{nixos,genericLinux}・apps.switch は lib.mkMachine が返す。
       # ------------------------------------------------------------------
       nixosConfigurations = machine.nixosConfigurations // {
         example = exampleNixos;
@@ -245,17 +245,17 @@
               };
               hardware = ./tests/fixtures/hardware-configuration.nix;
               nixosModules = [ { networking.domain = "example.invalid"; } ];
-              homeModules = [ { home.sessionVariables.LH_TEST = "1"; } ];
+              homeModules = [ { home.sessionVariables.STRATA_TEST = "1"; } ];
             };
             nixosDrv = builtins.unsafeDiscardStringContext m.nixosConfigurations.alice-box.config.system.build.toplevel.drvPath;
-            homeDrv = builtins.unsafeDiscardStringContext m.homeConfigurations.generic.activationPackage.drvPath;
+            homeDrv = builtins.unsafeDiscardStringContext m.homeConfigurations.genericLinux.activationPackage.drvPath;
             # 値が alice 側のものに差し替わっていること
             ok =
               m.nixosConfigurations.alice-box.config.networking.hostName == "alice-box"
               && m.nixosConfigurations.alice-box.config.users.users ? alice
               && m.homeConfigurations.nixos.config.home.homeDirectory == "/home/alice"
               && m.homeConfigurations.nixos.config.programs.git.settings.user.name == "Alice"
-              && m.homeConfigurations.nixos.config.home.sessionVariables.LH_TEST == "1";
+              && m.homeConfigurations.nixos.config.home.sessionVariables.STRATA_TEST == "1";
           in
           if ok then
             pkgs.runCommand "eval-machine-template" { } ''
@@ -264,11 +264,11 @@
           else
             throw "mkMachine に渡した値が反映されていない";
 
-        eval-home-generic =
+        eval-home-generic-linux =
           let
-            drvPath = builtins.unsafeDiscardStringContext inputs.self.homeConfigurations.generic.activationPackage.drvPath;
+            drvPath = builtins.unsafeDiscardStringContext inputs.self.homeConfigurations.genericLinux.activationPackage.drvPath;
           in
-          pkgs.runCommand "eval-home-generic" { } ''
+          pkgs.runCommand "eval-home-generic-linux" { } ''
             echo ${drvPath} > $out
           '';
 

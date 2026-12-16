@@ -19,12 +19,12 @@ let
   shared = import ./shared.nix pkgs;
   iniFormat = pkgs.formats.ini { };
 
-  declared = pkgs.linkFarm "lh-fcitx5-declared" {
+  declared = pkgs.linkFarm "strata-fcitx5-declared" {
     "etc/xdg/fcitx5/profile" = iniFormat.generate "fcitx5-profile" shared.inputMethod;
   };
   configDirs = "${declared}/etc/xdg";
   launcher = pkgs.writeShellApplication {
-    name = "lh-fcitx5";
+    name = "strata-fcitx5";
     text = ''
       export XDG_CONFIG_DIRS="${configDirs}''${XDG_CONFIG_DIRS:+:$XDG_CONFIG_DIRS}"
       exec ${config.i18n.inputMethod.package}/bin/fcitx5 "$@"
@@ -72,7 +72,7 @@ in
     # GNOME (NixOS・Ubuntu とも) は XDG autostart で起動する。NixOS 側の fcitx5 モジュールが
     # /etc/xdg/autostart に置いていたものの代わり。Hyprland は autostart を読まず exec-once で起動するので、
     # 二重には起動しない。OnlyShowIn で GNOME に限る。
-    xdg.configFile."autostart/lh-fcitx5.desktop".text = ''
+    xdg.configFile."autostart/strata-fcitx5.desktop".text = ''
       [Desktop Entry]
       Type=Application
       Name=Fcitx 5

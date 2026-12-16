@@ -5,7 +5,7 @@
   ...
 }:
 
-# fcitx5 の設定の正本は modules/shared/fcitx5-settings.nix で、宣言は NixOS 側
+# fcitx5 の設定の正本は features/fcitx5/shared.nix で、宣言は NixOS 側
 # (strata.fcitx5。/etc/xdg/fcitx5/) か home-manager 側 (strata.fcitx5。プロファイルの
 # etc/xdg/fcitx5/ を XDG_CONFIG_DIRS で渡す) に書き出される。どちらかは strata.fcitx5.declaredDir が示す。
 # ただし fcitx5 は ~/.config/fcitx5/ に同名の
@@ -22,7 +22,7 @@
 # 照合では fcitx5 に触らない (再起動すると wezterm の既存ウィンドウの IME が死ぬ)。
 let
   check = pkgs.writeShellApplication {
-    name = "lh-fcitx5-config-drift";
+    name = "strata-fcitx5-config-drift";
     runtimeInputs = with pkgs; [
       coreutils
       diffutils
@@ -35,7 +35,7 @@ let
       # 宣言の側が無い・空なら、照合できないまま成功にせず知らせる
       # (NixOS 側の宣言が外れても、~/.config 側だけで fcitx5 は動き続けるので気づけない)。
       if [ -z "$(find -L "$declared" -type f -print -quit 2>/dev/null)" ]; then
-        echo "fcitx5 の宣言が見つからない: $declared が無いか空 (lh.desktop.fcitx5 か lh.fcitx5 のどちらかが効いているか確かめる)" >&2
+        echo "fcitx5 の宣言が見つからない: $declared が無いか空 (strata.fcitx5 (NixOS) か strata.fcitx5 (home-manager) のどちらかが効いているか確かめる)" >&2
         exit 1
       fi
 
@@ -65,7 +65,7 @@ let
       done < <(find -L "$declared" -type f -printf '%P\n' | LC_ALL=C sort)
 
       if [ "$drift" -ne 0 ]; then
-        echo "宣言を直す: modules/shared/fcitx5-settings.nix / 宣言に戻す: ずれたファイルを消して再ログイン" >&2
+        echo "宣言を直す: features/fcitx5/shared.nix / 宣言に戻す: ずれたファイルを消して再ログイン" >&2
         exit 1
       fi
     '';

@@ -1,18 +1,18 @@
-# 機械ごとの flake。base (公開の土台) を読み、この機械の名前・hardware・追加のモジュールだけを持つ。
-# nixpkgs・home-manager は base の input をそのまま使う (lock を二重にしない)。
-# 更新は `nix flake update base`。この flake は公開しない。
+# 機械ごとの flake。strata (公開の repo) を読み、この機械の名前・hardware・追加のモジュールだけを持つ。
+# nixpkgs・home-manager は strata の input をそのまま使う (lock を二重にしない)。
+# 更新は `nix flake update strata`。この flake は公開しない。
 {
   inputs = {
-    base.url = "github:lazyhoge/dotfile-wks";
+    strata.url = "github:lazyhoge/strata";
 
     # 非公開の input を足すときの例 (自分の設定を別の repo に置く場合):
     # private.url = "git+ssh://git@example.invalid/me/private-config";
-    # private.inputs.nixpkgs.follows = "base/nixpkgs";
+    # private.inputs.nixpkgs.follows = "strata/nixpkgs";
   };
 
   outputs =
     inputs:
-    inputs.base.lib.mkMachine {
+    inputs.strata.lib.mkMachine {
       self = inputs.self;
 
       # 4つの値を自分のものに書き換える (CHANGE-ME のままでは当てられない)

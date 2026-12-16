@@ -1,6 +1,6 @@
-# dotfile-wks
+# strata
 
-他の人が使える部品 (NixOS・home-manager のモジュール) と、それを使った「標準の機械」(profiles/workstation) を出す、公開の土台です。
+他の人が使える部品 (NixOS・home-manager のモジュール) と、それを使った「標準の機械」(profiles/workstation) を出す、公開の repo (strata) です。
 自分の機械では、この repo を input で読む小さな flake を作って使います (「使い方」)。部品だけを使うなら「部品として使う」を見てください。
 
 **Secure Boot を有効にしたまま**、
@@ -22,22 +22,22 @@ firmware の鍵を触れない機械 (BIOS の管理者パスワードが分か�
       url = "github:nix-community/home-manager/release-26.05";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    dotfile-wks = {
-      url = "github:lazyhoge/dotfile-wks";
+    strata = {
+      url = "github:lazyhoge/strata";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
-  outputs = { nixpkgs, home-manager, dotfile-wks, ... }: {
+  outputs = { nixpkgs, home-manager, strata, ... }: {
     nixosConfigurations.my-host = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
         ./hardware-configuration.nix
-        dotfile-wks.nixosModules.secure-boot-shim   # lanzaboote も一緒に入る
-        dotfile-wks.nixosModules.audio
-        dotfile-wks.nixosModules.fcitx5
-        dotfile-wks.nixosModules.fonts
-        dotfile-wks.nixosModules.gnome
+        strata.nixosModules.secure-boot-shim   # lanzaboote も一緒に入る
+        strata.nixosModules.audio
+        strata.nixosModules.fcitx5
+        strata.nixosModules.fonts
+        strata.nixosModules.gnome
         home-manager.nixosModules.home-manager
         {
           networking.hostName = "my-host";
@@ -68,7 +68,7 @@ firmware の鍵を触れない機械 (BIOS の管理者パスワードが分か�
             useGlobalPkgs = true;
             useUserPackages = true;
             users.alice = {
-              imports = [ dotfile-wks.homeModules.shell dotfile-wks.homeModules.git dotfile-wks.homeModules.devtools ];
+              imports = [ strata.homeModules.shell strata.homeModules.git strata.homeModules.devtools ];
               home.stateVersion = "26.05";
               # git の名前とメールは利用者が決める (部品は入れない)
               programs.git.settings.user = {
@@ -84,7 +84,7 @@ firmware の鍵を触れない機械 (BIOS の管理者パスワードが分か�
 }
 ```
 
-単独の home-manager (`homeManagerConfiguration`) で使うなら、`modules = [ dotfile-wks.homeModules.devtools { ... } ]` とします。
+単独の home-manager (`homeManagerConfiguration`) で使うなら、`modules = [ strata.homeModules.devtools { ... } ]` とします。
 VS Code (`homeModules.desktop-apps`) は unfree なので、`pkgs` を `config.allowUnfree = true` で作るか、
 NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してください (`nixosModules.core` は `allowUnfree` を既定で許可します)。
 
@@ -135,7 +135,7 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 | `homeModules.wezterm` | WezTerm (日本語フォント) |
 | `homeModules.hyprland` | Hyprland のデスクトップ一式 (waybar・rofi・mako・cliphist・udiskie・カーソル・テーマ・portal・fcitx5 の宣言との照合) |
 | `homeModules.browser` | Vivaldi (Wayland ネイティブ・fcitx5 で日本語入力。unfree) |
-| `homeModules.host-os` | `strata.hostOs` (`nixos` か `generic`)。`generic` (Ubuntu など NixOS 以外) では `targets.genericLinux` と GPU の設定を有効にし、どちらでも、`strata.hostOs` と実際の OS が食い違うと activation で止める |
+| `homeModules.host-os` | `strata.hostOs` (`nixos` か `genericLinux`)。`genericLinux` (Ubuntu など NixOS 以外) では `targets.genericLinux` と GPU の設定を有効にし、どちらでも、`strata.hostOs` と実際の OS が食い違うと activation で止める |
 | `homeModules.fonts` | フォント (Noto CJK + UDEV Gothic) と既定のフォント。一覧は NixOS の `strata.fonts` と共通 (`features/fonts/shared.nix`) |
 | `homeModules.fcitx5` | `strata.fcitx5.enable`。fcitx5 + mozc を home-manager 側に置く。NixOS の `strata.fcitx5` とはどちらか一方だけ有効にする |
 
@@ -234,11 +234,11 @@ MOK に登録する鍵は、lanzaboote の `pkiBundle` の db 鍵 (`/var/lib/sbc
 ## 構造
 
 ```
-flake.nix                                  nixosModules / homeModules (部品) / lib / templates / nixosConfigurations.{<hostname>,example} / homeConfigurations.{nixos,generic,example} / apps.switch / checks
+flake.nix                                  nixosModules / homeModules (部品) / lib / templates / nixosConfigurations.{<hostname>,example} / homeConfigurations.{nixos,genericLinux,example} / apps.switch / checks
 lib/default.nix                             lib.mkMachine (機械ごとの flake が呼ぶ組み立ての関数)
 templates/machine/                         機械ごとの flake のひな形 (flake.nix・hardware-configuration.nix)
-profiles/workstation/                      標準の機械 (nixos.nix・home.nix。lh.* の有効化・ユーザ・署名の鍵)。名前と hardware・git は mkMachine の引数
-features/<機能>/                           機能ごとの部品。nixos.nix・home.nix・shared.nix (NixOS と home-manager が同じ値を読む定義)。core/nixos/ は全ホスト共通の土台
+profiles/workstation/                      標準の機械 (nixos.nix・home.nix。strata.* の有効化・ユーザ・署名の鍵)。名前と hardware・git は mkMachine の引数
+features/<機能>/                           機能ごとの部品。nixos.nix・home.nix・shared.nix (NixOS と home-manager が同じ値を読む定義)。core/nixos/ は全ホスト共通の設定
 tests/fixtures/hardware-configuration.nix  flake.nix の評価用の機械が使う仮の hardware
 .github/workflows/check.yml                CI (nix flake check・gitleaks・Ubuntu の上に ひな形から実際に当てる試験)
 ```
@@ -274,11 +274,11 @@ ESP の場所は `boot.loader.efi.efiSysMountPoint` (この機械では `/boot/e
 
 ## 使い方
 
-この repo は「公開の土台 (base)」です。機械ごとに、base を input で読む小さな flake (公開しない) を1つ作り、
-その機械の名前・hardware・追加のモジュールだけを持たせます。base を更新しても、機械側を書き換え直す必要はありません。
+この repo (strata) は公開の部品集です。機械ごとに、strata を input で読む小さな flake (公開しない) を1つ作り、
+その機械の名前・hardware・追加のモジュールだけを持たせます。strata を更新しても、機械側を書き換え直す必要はありません。
 
 ```
-base (この repo)            nixosModules / homeModules / lib.mkMachine / templates
+strata (この repo)           nixosModules / homeModules / lib.mkMachine / templates
   ^ input
 機械ごとの flake (公開しない)  username・hostname・git・hardware・追加のモジュール
 ```
@@ -288,7 +288,7 @@ base (この repo)            nixosModules / homeModules / lib.mkMachine / templ
 ```sh
 # 1. ひな形から機械ごとの flake を作る (flakes がまだ有効でなければ NIX_CONFIG="experimental-features = nix-command flakes" を付ける)
 mkdir ~/.dotfile && cd ~/.dotfile
-nix flake init -t github:lazyhoge/dotfile-wks#machine
+nix flake init -t github:lazyhoge/strata#machine
 
 # 2. flake.nix の4つの値 (username・hostname・git.name・git.email) を自分のものに書き換える。
 #    CHANGE-ME が残っていると、評価が「書き換えてから当てる」という文言で止まる
@@ -300,7 +300,7 @@ cp /etc/nixos/hardware-configuration.nix ~/.dotfile/hardware-configuration.nix
 # 4. NixOS を当てる (NixOS 以外の機械は飛ばす)
 nixos-rebuild switch --flake .#<hostname> --sudo
 
-# 5. home-manager (NixOS なら nixos、それ以外なら generic を自動で選ぶ)
+# 5. home-manager (NixOS なら nixos、それ以外なら genericLinux を自動で選ぶ)
 nix run .#switch
 ```
 
@@ -310,7 +310,7 @@ nix run .#switch
 
 ```sh
 cd ~/.dotfile
-nix flake update base                       # base と、base が lock した nixpkgs などを進める
+nix flake update strata                     # strata と、strata が lock した nixpkgs などを進める
 nixos-rebuild switch --flake .#<hostname> --sudo
 nix run .#switch
 ```
@@ -329,7 +329,7 @@ nix run .#switch
 
 ### `lib.mkMachine` の引数と返り値
 
-`inputs.base.lib.mkMachine { ... }` は、flake の出力 (の一部) を返します。
+`inputs.strata.lib.mkMachine { ... }` は、flake の出力 (の一部) を返します。
 
 | 引数 | 既定 | 意味 |
 | --- | --- | --- |
@@ -342,7 +342,7 @@ nix run .#switch
 | `nixosModules` | `[ ]` | 追加の NixOS モジュール |
 | `homeModules` | `[ ]` | 追加の home-manager モジュール |
 
-返り値は `nixosConfigurations.<hostname>`・`homeConfigurations.{nixos,generic}`・`apps.<system>.switch` です。
+返り値は `nixosConfigurations.<hostname>`・`homeConfigurations.{nixos,genericLinux}`・`apps.<system>.switch` です。
 中身は、この repo の「標準の機械」(`profiles/workstation`) です。
 
 ### 「clone して書き換える」形からの移り方
@@ -356,12 +356,12 @@ nix run .#switch
 
 ### 入口の選び方 (`nix run .#switch`)
 
-`nix run .#switch` は `/etc/NIXOS` があれば `.#nixos` (`strata.hostOs = "nixos"`)、無ければ `.#generic` (`strata.hostOs = "generic"`) を選び、
+`nix run .#switch` は `/etc/NIXOS` があれば `.#nixos` (`strata.hostOs = "nixos"`)、無ければ `.#genericLinux` (`strata.hostOs = "genericLinux"`) を選び、
 この flake が lock した home-manager で `home-manager switch --flake <この flake>#<選んだ名前>` を打ちます。追加の引数はそのまま渡します
 (例: `nix run .#switch -- -b backup`)。`nix run ~/.dotfile#switch` でも動きます。
 
-- `LH_BASE=nixos|generic` で判定を上書きできます。`LH_FLAKE=<path>` で当てる flake を手元のディレクトリに替えられます
-- 名前を手で選び違えても (generic なのに NixOS、など)、activation が「違う」と分かる文言で止めます
+- `STRATA_HOST_OS=nixos|genericLinux` で判定を上書きできます。`STRATA_FLAKE=<path>` で当てる flake を手元のディレクトリに替えられます
+- 名前を手で選び違えても (genericLinux なのに NixOS、など)、activation が「違う」と分かる文言で止めます
 
 ### fcitx5 と フォントの置き場 (試し)
 
@@ -370,7 +370,7 @@ nix run .#switch
 - fcitx5 は home-manager (`strata.fcitx5.enable`) に試しに移してあります。`profile` の宣言はプロファイルの `etc/xdg/fcitx5` に置き、
   起動のとき `XDG_CONFIG_DIRS` で渡します (NixOS の `/etc/xdg/fcitx5` と同じ形)。home-manager の `i18n.inputMethod.fcitx5.settings` は使いません。
   `~/.config/fcitx5` ごと読み取り専用の symlink になり、fcitx5 が毎回書き戻す `profile` が全部失敗するためです
-- 起動は Hyprland の `exec-once` のまま (`lh-fcitx5` が `XDG_CONFIG_DIRS` を足して fcitx5 を起動)。home-manager の `fcitx5-daemon` ユニットは自動起動しません
+- 起動は Hyprland の `exec-once` のまま (`strata-fcitx5` が `XDG_CONFIG_DIRS` を足して fcitx5 を起動)。home-manager の `fcitx5-daemon` ユニットは自動起動しません
 - switch のたびに、宣言と `~/.config/fcitx5` の中身を照合し、ずれていたら警告します
 
 **fcitx5 を NixOS 側へ戻す**: 次の2つを反対にして、NixOS と home-manager を当て直します。
@@ -386,7 +386,7 @@ strata.fcitx5.enable = false;          # true から
 
 ## NixOS 以外 (Ubuntu) で使う
 
-home-manager の設定は同じものを使え、土台の OS に合わせて自動で切り替わります (`strata.hostOs = "generic"`)。
+home-manager の設定は同じものを使え、ホストの OS に合わせて自動で切り替わります (`strata.hostOs = "genericLinux"`)。
 
 1. **Nix を入れる** (公式のインストーラ、multi-user):
 
@@ -433,7 +433,7 @@ home-manager の設定は同じものを使え、土台の OS に合わせて自
 8. **Ubuntu の ibus と fcitx5 が両方動かないようにする。** `im-config -n fcitx5` を打つ (または「言語サポート」の
    キーボード入力メソッドを `fcitx5` か `none` にする)。`~/.xinputrc` の `run_im` が ibus のままだと、`GTK_IM_MODULE` などが ibus を指す。
    GNOME のセッションでは gnome-shell が ibus を使うので、Hyprland のセッションだけ fcitx5 にしたいなら、GNOME 側は触らない。
-   fcitx5 の起動は Hyprland の `exec-once` (`lh-fcitx5`)
+   fcitx5 の起動は Hyprland の `exec-once` (`strata-fcitx5`)
 
 ### 持っていけないもの
 

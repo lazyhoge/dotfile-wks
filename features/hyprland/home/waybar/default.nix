@@ -43,7 +43,7 @@ let
   # 固定のユニット名にして、開いていれば stop、無ければ (stop が失敗して) 起動する。
   # --collect で終了後にユニットが消えるので、btop を q で閉じても次は起動側に倒れる。
   # class は Hyprland の windowrule で浮かせるための目印 (→ ../config.nix)。
-  sysmon = "${pkgs.systemd}/bin/systemctl --user stop lh-sysmon.service 2>/dev/null || ${pkgs.systemd}/bin/systemd-run --user --collect --quiet --unit=lh-sysmon --description='btop (waybar から起動)' ${pkgs.wezterm}/bin/wezterm start --always-new-process --class lh-sysmon -- ${pkgs.btop}/bin/btop";
+  sysmon = "${pkgs.systemd}/bin/systemctl --user stop strata-sysmon.service 2>/dev/null || ${pkgs.systemd}/bin/systemd-run --user --collect --quiet --unit=strata-sysmon --description='btop (waybar から起動)' ${pkgs.wezterm}/bin/wezterm start --always-new-process --class strata-sysmon -- ${pkgs.btop}/bin/btop";
 in
 {
   programs.waybar = {

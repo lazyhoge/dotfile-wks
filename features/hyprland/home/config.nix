@@ -76,7 +76,7 @@
       # exec-once なら再起動は再ログインのときだけで、そのときはウィンドウも作り直される。
       # NixOS が置く XDG autostart (org.fcitx.Fcitx5.desktop) は
       # xdg-desktop-autostart.target を起こしていないので効いていない。
-      # 設定の正本は modules/shared/fcitx5-settings.nix (置き場は NixOS 側か home-manager 側か、lh.fcitx5 を見る)。
+      # 設定の正本は features/fcitx5/shared.nix (置き場は NixOS 側か home-manager 側か、strata.fcitx5 を見る)。
       exec-once = ${config.strata.fcitx5.command}
       # swww は 26.05 で awww に改名され、バイナリ名も変わっている。
       # パッケージ名のほうは alias が残っているので、ここを直し忘れると
@@ -176,9 +176,9 @@
       windowrule = center true, match:class ^(nm-connection-editor)$
       windowrule = size 900 600, match:class ^(nm-connection-editor)$
       # waybar の CPU・メモリから開く btop (→ waybar/default.nix の sysmon)。
-      windowrule = float true, match:class ^(lh-sysmon)$
-      windowrule = center true, match:class ^(lh-sysmon)$
-      windowrule = size 1100 700, match:class ^(lh-sysmon)$
+      windowrule = float true, match:class ^(strata-sysmon)$
+      windowrule = center true, match:class ^(strata-sysmon)$
+      windowrule = size 1100 700, match:class ^(strata-sysmon)$
       $mainMod = SUPER
 
 
