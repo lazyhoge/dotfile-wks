@@ -1,0 +1,62 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+
+{
+  imports = [
+    ./rofi
+    ./waybar
+    ./cursor.nix
+    ./hyprland-environment.nix
+    ./portal.nix
+    ./theme.nix
+    ./udiskie.nix
+    ./mako.nix
+    ./cliphist.nix
+    ../../fcitx5/home.nix
+    ./fcitx5.nix
+    ./config.nix
+  ];
+
+  # Hyprland 本体・portal (xdg-desktop-portal-hyprland) は home-manager が入れる。
+  # package・portalPackage は既定 (nixpkgs の hyprland) のまま上書きしない。NixOS 側の
+  # ログイン画面のセッションも同じ pkgs.hyprland を指し、一致は flake の checks
+  # (hyprland-same-package) が確かめる。上書きすると、起動する Hyprland と portal・プラグインの
+  # 版が食い違いうる。xdg.portal.enable もここで立つ (portal.nix は gtk を足すだけ)。
+  wayland.windowManager.hyprland = {
+    enable = true;
+    systemd.enable = true;
+    # 26.05 で既定が "lua" に変わった。home.stateVersion が 24.11 のうちは
+    # 暗黙に "hyprlang" のままだが、その暗黙の分岐に設定の解釈を預けたくない。
+    # config.nix の extraConfig は hyprlang で書いてあるので明示して固定する。
+    configType = "hyprlang";
+  };
+
+  home.packages = with pkgs; [
+    brightnessctl # screen brightness
+    grimblast # screenshot
+    hyprpicker # color picker
+    pamixer # pulseaudio mixer
+    playerctl # media player control
+    awww # wallpaper (26.05 で swww から改名。バイナリ名も awww / awww-daemon)
+    wev # key event watcher
+    wf-recorder # screen recorder
+    wl-clipboard # clipboard manager
+    kitty
+    networkmanagerapplet # nm-connection-editor (waybar の network から開く)
+    nwg-displays # 画面の解像度・リフレッシュレート・配置の GUI (書き出し先は下の monitors.conf)
+  ];
+
+  # nwg-displays は Hyprland では ~/.config/hypr/monitors.conf を書き出すだけで、
+  # 効かせるには Hyprland 側で source する必要がある (config.nix の Monitor 節)。
+  # source 先が無いと Hyprland が設定エラーを出すので、空のファイルを用意しておく。
+  # Nix の管理外の可変ファイルとして残す (GUI の結果を固定したくなったら
+  # config.nix の monitor 行に移して、このファイルは空に戻す)。
+  home.activation.hyprMonitorsConf = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    run mkdir -p "${config.xdg.configHome}/hypr"
+    [ -e "${config.xdg.configHome}/hypr/monitors.conf" ] || run touch "${config.xdg.configHome}/hypr/monitors.conf"
+  '';
+}

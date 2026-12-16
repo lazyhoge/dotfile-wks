@@ -2,7 +2,7 @@
 #
 #   outputs = inputs: inputs.base.lib.mkMachine { self = inputs.self; ... };
 #
-# この repo の「標準の機械」(hosts/workstation と home/) を、名前・hardware・git の値・
+# この repo の「標準の機械」(profiles/workstation) を、名前・hardware・git の値・
 # 追加のモジュールだけ差し替えて組む。nixpkgs・home-manager はこの repo (base) の input を使うので、
 # 機械ごとの flake は input を base の1つだけにできる。
 inputs:
@@ -55,7 +55,7 @@ in
               inherit inputs username git;
             };
             modules = [
-              ../home
+              ../profiles/workstation/home.nix
               { lh.base = base; }
             ]
             ++ homeModules;
@@ -97,7 +97,7 @@ in
           inherit system;
           modules = [
             hardware
-            ../hosts/workstation
+            ../profiles/workstation/nixos.nix
           ]
           ++ nixosModules;
           specialArgs = {

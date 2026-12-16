@@ -1,6 +1,6 @@
 # dotfile-wks
 
-他の人が使える部品 (NixOS・home-manager のモジュール) と、それを使った「標準の機械」(hosts/workstation と home/) を出す、公開の土台です。
+他の人が使える部品 (NixOS・home-manager のモジュール) と、それを使った「標準の機械」(profiles/workstation) を出す、公開の土台です。
 自分の機械では、この repo を input で読む小さな flake を作って使います (「使い方」)。部品だけを使うなら「部品として使う」を見てください。
 
 **Secure Boot を有効にしたまま**、
@@ -34,7 +34,10 @@ firmware の鍵を触れない機械 (BIOS の管理者パスワードが分か�
       modules = [
         ./hardware-configuration.nix
         dotfile-wks.nixosModules.secure-boot-shim   # lanzaboote も一緒に入る
-        dotfile-wks.nixosModules.desktop
+        dotfile-wks.nixosModules.audio
+        dotfile-wks.nixosModules.fcitx5
+        dotfile-wks.nixosModules.fonts
+        dotfile-wks.nixosModules.gnome
         home-manager.nixosModules.home-manager
         {
           networking.hostName = "my-host";
@@ -90,14 +93,13 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 | 部品 | 中身 |
 | --- | --- |
 | `nixosModules.secure-boot-shim` | `lh.hardware.secureBootShim` と、この flake の input の lanzaboote のモジュール |
-| `nixosModules.desktop` | `lh.desktop.{audio,fcitx5,fonts,gnome,hyprland}` (GNOME・Hyprland のログイン画面の項目・fcitx5 + mozc・フォント・PipeWire) |
-| `nixosModules.apps` | `lh.apps.wireshark` (Wireshark とパケットを取る権限) |
+| `nixosModules.{audio,fcitx5,fonts,gnome,hyprland}` | `lh.desktop.<名前>` (PipeWire・fcitx5 + mozc・フォント・GNOME + GDM・Hyprland のログイン画面の項目) |
+| `nixosModules.wireshark` | `lh.apps.wireshark` (Wireshark とパケットを取る権限) |
 | `nixosModules.core` | locale (日本語)・タイムゾーン (Asia/Tokyo)・gc・NetworkManager・flakes の有効化 |
-| `nixosModules.default` | 上の4つをまとめたもの |
+| `nixosModules.default` | 上のすべてをまとめたもの |
 
 - `core` の値は flakes の有効化と `trusted-users` (リスト型で、利用者の値に足し合わさる) を除いて `lib.mkDefault` です。利用者の設定で上書きできます
-- `desktop` は import しただけでは何も有効になりません。`lh.desktop.*.enable` で選びます
-- `apps` も同じで、`lh.apps.*.enable` で選びます。`lh.apps.wireshark` は wireshark グループを作るだけなので、使うユーザを `users.users.<name>.extraGroups = [ "wireshark" ]` に入れてください
+- `audio` などの機能は import しただけでは何も有効になりません。`lh.desktop.*.enable`・`lh.apps.*.enable` で選びます。`lh.apps.wireshark` は wireshark グループを作るだけなので、使うユーザを `users.users.<name>.extraGroups = [ "wireshark" ]` に入れてください
 
 オプション:
 
@@ -132,8 +134,8 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 | `homeModules.wezterm` | WezTerm (日本語フォント) |
 | `homeModules.hyprland` | Hyprland のデスクトップ一式 (waybar・rofi・mako・cliphist・udiskie・カーソル・テーマ・portal・fcitx5 の宣言との照合) |
 | `homeModules.browser` | Vivaldi (Wayland ネイティブ・fcitx5 で日本語入力。unfree) |
-| `homeModules.base` | `lh.base` (`nixos` か `generic`)。`generic` (Ubuntu など NixOS 以外) では `targets.genericLinux` と GPU の設定を有効にし、どちらでも、`lh.base` と実際の OS が食い違うと activation で止める |
-| `homeModules.fonts` | フォント (Noto CJK + UDEV Gothic) と既定のフォント。一覧は NixOS の `lh.desktop.fonts` と共通 (`modules/shared/fonts.nix`) |
+| `homeModules.host-os` | `lh.base` (`nixos` か `generic`)。`generic` (Ubuntu など NixOS 以外) では `targets.genericLinux` と GPU の設定を有効にし、どちらでも、`lh.base` と実際の OS が食い違うと activation で止める |
+| `homeModules.fonts` | フォント (Noto CJK + UDEV Gothic) と既定のフォント。一覧は NixOS の `lh.desktop.fonts` と共通 (`features/fonts/shared.nix`) |
 | `homeModules.fcitx5` | `lh.fcitx5.enable`。fcitx5 + mozc を home-manager 側に置く。NixOS の `lh.desktop.fcitx5` とはどちらか一方だけ有効にする |
 | `homeModules.dev` | shell・git・ssh・develop・wezterm をまとめたもの (デスクトップには依存しない。hyprland・browser は含まない) |
 
@@ -194,7 +196,7 @@ VS Code には direnv の拡張 (`mkhl.direnv`) も入ります。端末の道�
 `nix flake check` は、`lib.mkMachine` を別の値 (alice) で呼んだ評価 (`eval-machine-template`。機械ごとの flake の確かめ) と、部品だけで組んだ `nixosConfigurations.example` と `homeConfigurations.example`
 (`specialArgs` なし、ダミーの hardware と仮のユーザ) の評価を通します。実機では使いません。
 
-## 標準の機械 (hosts/workstation と home/)
+## 標準の機械 (profiles/workstation)
 
 以降は、上の部品を使った「標準の機械」の設定と、その手順です。`lib.mkMachine` が、名前・hardware・git の値を差し替えて組みます。
 この repo の `flake.nix` が持つ既定の名前 (lazyhoge / wks-01)・仮の hardware・仮の git の値は、評価の試験と見本のためのものです (実機の値ではありません)。
@@ -235,16 +237,9 @@ MOK に登録する鍵は、lanzaboote の `pkiBundle` の db 鍵 (`/var/lib/sbc
 flake.nix                                  nixosModules / homeModules (部品) / lib / templates / nixosConfigurations.{<hostname>,example} / homeConfigurations.{nixos,generic,example} / apps.switch / checks
 lib/default.nix                             lib.mkMachine (機械ごとの flake が呼ぶ組み立ての関数)
 templates/machine/                         機械ごとの flake のひな形 (flake.nix・hardware-configuration.nix)
-hosts/workstation/                         標準の機械の NixOS (lh.* の有効化・ユーザ)。名前と hardware は mkMachine の引数
-  hardware-configuration.nix               flake.nix の既定の機械 (評価の試験用) が使う仮のもの
-modules/nixos/
-  core/                                    全ホスト共通の土台 (locale・nix・NetworkManager)。nixosModules.core
-  hardware/secure-boot-shim.nix            lh.hardware.secureBootShim (shim + MOK + lanzaboote)
-  desktop/                                 lh.desktop.{audio,fcitx5,fonts,gnome,hyprland}.enable
-  apps/                                    lh.apps.wireshark.enable
-modules/home/                              部品 homeModules の実体 (shell・git・ssh・develop・wezterm・browser・base・fonts・fcitx5・hyprland/)
-modules/shared/                            NixOS と home-manager が同じ値を読む定義 (fonts.nix・fcitx5-settings.nix)
-home/                                      標準の機械の home-manager (署名の鍵など)。ユーザ名と git の名前・メールは mkMachine の引数
+profiles/workstation/                      標準の機械 (nixos.nix・home.nix。lh.* の有効化・ユーザ・署名の鍵)。名前と hardware・git は mkMachine の引数
+features/<機能>/                           機能ごとの部品。nixos.nix・home.nix・shared.nix (NixOS と home-manager が同じ値を読む定義)。core/nixos/ は全ホスト共通の土台
+tests/fixtures/hardware-configuration.nix  flake.nix の評価用の機械が使う仮の hardware
 .github/workflows/check.yml                CI (nix flake check・gitleaks・Ubuntu の上に ひな形から実際に当てる試験)
 ```
 
@@ -348,14 +343,14 @@ nix run .#switch
 | `homeModules` | `[ ]` | 追加の home-manager モジュール |
 
 返り値は `nixosConfigurations.<hostname>`・`homeConfigurations.{nixos,generic}`・`apps.<system>.switch` です。
-中身は、この repo の「標準の機械」(`hosts/workstation` と `home/`) です。
+中身は、この repo の「標準の機械」(`profiles/workstation`) です。
 
 ### 「clone して書き換える」形からの移り方
 
-以前の使い方 (この repo を clone して `flake.nix` の先頭や `home/default.nix` を書き換える) は、移るまで動き続けます。移るには:
+以前の使い方 (この repo を clone して `flake.nix` の先頭や `profiles/workstation/home.nix` を書き換える) は、移るまで動き続けます。移るには:
 
 1. 今の clone を別名に退ける (`mv ~/.dotfile ~/.dotfile-old`)
-2. 上の「新しい機械」の 1〜3 を行う。hardware は `~/.dotfile-old/hosts/workstation/hardware-configuration.nix` を写せる
+2. 上の「新しい機械」の 1〜3 を行う。hardware は `~/.dotfile-old/tests/fixtures/hardware-configuration.nix` を写せる
 3. 4・5 を行い、動くことを確かめる
 4. `rm -rf ~/.dotfile-old`
 
@@ -371,7 +366,7 @@ nix run .#switch
 ### fcitx5 と フォントの置き場 (試し)
 
 - フォントは NixOS (`lh.desktop.fonts`。GDM など、ユーザの外で描くものに要る) と home-manager (`homeModules.fonts`) の両方に入れます。
-  一覧は `modules/shared/fonts.nix` の1か所で、同じ package なので store では重なりません
+  一覧は `features/fonts/shared.nix` の1か所で、同じ package なので store では重なりません
 - fcitx5 は home-manager (`lh.fcitx5.enable`) に試しに移してあります。`profile` の宣言はプロファイルの `etc/xdg/fcitx5` に置き、
   起動のとき `XDG_CONFIG_DIRS` で渡します (NixOS の `/etc/xdg/fcitx5` と同じ形)。home-manager の `i18n.inputMethod.fcitx5.settings` は使いません。
   `~/.config/fcitx5` ごと読み取り専用の symlink になり、fcitx5 が毎回書き戻す `profile` が全部失敗するためです
@@ -381,9 +376,9 @@ nix run .#switch
 **fcitx5 を NixOS 側へ戻す**: 次の2つを反対にして、NixOS と home-manager を当て直します。
 
 ```nix
-# hosts/workstation/default.nix
+# profiles/workstation/nixos.nix
 lh.desktop.fcitx5.enable = true;   # false から
-# home/default.nix
+# profiles/workstation/home.nix
 lh.fcitx5.enable = false;          # true から
 ```
 

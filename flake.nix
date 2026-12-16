@@ -1,5 +1,5 @@
 {
-  description = "Secure Boot を有効のまま shim と MOK で lanzaboote を起動するための NixOS・home-manager の部品集 (hosts/workstation と home/ はその使用例)";
+  description = "Secure Boot を有効のまま shim と MOK で lanzaboote を起動するための NixOS・home-manager の部品集 (profiles/workstation はその使用例)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
@@ -34,7 +34,7 @@
           name = "lazyhoge";
           email = "lazyhoge@users.noreply.github.com";
         };
-        hardware = ./hosts/workstation/hardware-configuration.nix;
+        hardware = ./tests/fixtures/hardware-configuration.nix;
       };
 
       # 利用者の立場の試験。部品だけで組み、specialArgs を渡さない。実機では使わない。
@@ -83,7 +83,7 @@
           inputs.self.homeModules.dev
           inputs.self.homeModules.hyprland
           inputs.self.homeModules.browser
-          inputs.self.homeModules.base
+          inputs.self.homeModules.host-os
           inputs.self.homeModules.fonts
           {
             home = {
@@ -120,34 +120,56 @@
         secure-boot-shim = {
           imports = [
             inputs.lanzaboote.nixosModules.lanzaboote
-            ./modules/nixos/hardware/secure-boot-shim.nix
+            ./features/secure-boot-shim/nixos.nix
           ];
         };
-        desktop = ./modules/nixos/desktop;
-        apps = ./modules/nixos/apps;
-        core = ./modules/nixos/core;
+        # 機能の部品は包み ({ imports = [ ... ]; }) を通して出す。包みを通すと読み込みの深さが
+        # secure-boot-shim と揃い、リスト型の option の並び (生成物の中身の順) が変わらない。
+        core = ./features/core/nixos;
+        audio = {
+          imports = [ ./features/audio/nixos.nix ];
+        };
+        fcitx5 = {
+          imports = [ ./features/fcitx5/nixos.nix ];
+        };
+        fonts = {
+          imports = [ ./features/fonts/nixos.nix ];
+        };
+        gnome = {
+          imports = [ ./features/gnome/nixos.nix ];
+        };
+        hyprland = {
+          imports = [ ./features/hyprland/nixos.nix ];
+        };
+        wireshark = {
+          imports = [ ./features/wireshark/nixos.nix ];
+        };
         # 基盤から上位へ。core を先頭に置くことで、リスト型オプションで core の値が先頭に来る。
         default = {
           imports = [
             inputs.self.nixosModules.core
             inputs.self.nixosModules.secure-boot-shim
-            inputs.self.nixosModules.desktop
-            inputs.self.nixosModules.apps
+            inputs.self.nixosModules.audio
+            inputs.self.nixosModules.fcitx5
+            inputs.self.nixosModules.fonts
+            inputs.self.nixosModules.gnome
+            inputs.self.nixosModules.hyprland
+            inputs.self.nixosModules.wireshark
           ];
         };
       };
 
       homeModules = {
-        shell = ./modules/home/shell.nix;
-        git = ./modules/home/git.nix;
-        ssh = ./modules/home/ssh.nix;
-        develop = ./modules/home/develop.nix;
-        wezterm = ./modules/home/wezterm.nix;
-        browser = ./modules/home/browser.nix;
-        base = ./modules/home/base.nix;
-        fonts = ./modules/home/fonts.nix;
-        fcitx5 = ./modules/home/fcitx5.nix;
-        hyprland = ./modules/home/hyprland;
+        shell = ./features/shell/home.nix;
+        git = ./features/git/home.nix;
+        ssh = ./features/ssh/home.nix;
+        develop = ./features/develop/home.nix;
+        wezterm = ./features/wezterm/home.nix;
+        browser = ./features/browser/home.nix;
+        host-os = ./features/host-os/home.nix;
+        fonts = ./features/fonts/home.nix;
+        fcitx5 = ./features/fcitx5/home.nix;
+        hyprland = ./features/hyprland/home;
         dev = {
           imports = [
             inputs.self.homeModules.shell
@@ -160,7 +182,7 @@
       };
 
       # ------------------------------------------------------------------
-      # 標準の機械 (hosts/workstation と home/)。名前は先頭の username・hostname。
+      # 標準の機械 (profiles/workstation)。名前は先頭の username・hostname。
       # nixosConfigurations.<hostname>・homeConfigurations.{nixos,generic}・apps.switch は lib.mkMachine が返す。
       # ------------------------------------------------------------------
       nixosConfigurations = machine.nixosConfigurations // {
@@ -220,7 +242,7 @@
                 name = "Alice";
                 email = "alice@example.invalid";
               };
-              hardware = ./hosts/workstation/hardware-configuration.nix;
+              hardware = ./tests/fixtures/hardware-configuration.nix;
               nixosModules = [ { networking.domain = "example.invalid"; } ];
               homeModules = [ { home.sessionVariables.LH_TEST = "1"; } ];
             };
