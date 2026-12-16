@@ -274,7 +274,10 @@ templates/host/                            機械の flake のひな形 (flake.n
 profiles/workstation/                      標準の役割 (nixos.nix・home.nix。strata.* の有効化・署名の鍵)。名前・値を受け取らない素のモジュール。名前・hardware・git・shim は mkHome・mkHost の側
 features/<機能>/                           機能ごとの部品。nixos.nix・home.nix・shared.nix (NixOS と home-manager が同じ値を読む定義)。core/nixos/ は全ホスト共通の設定
 tests/fixtures/hardware-configuration.nix  flake.nix の評価用の機械が使う仮の hardware
-.github/workflows/check.yml                CI (nix flake check・gitleaks・Ubuntu の上に ひな形 home を実際に当てる試験 (印が無い警告を含む)・ひな形 host から作った flake の評価)
+tests/session/verify.sh                    VM の中で Hyprland のセッションを項目ごとに判定する (2つの VM の試験が共有)
+tests/nixos-session.nix                    NixOS の VM 試験 (packages.test-nixos-session)
+tests/ubuntu-vm/run.sh                     Ubuntu の VM の試験 (apps.test-ubuntu-vm)
+.github/workflows/check.yml                CI (nix flake check・gitleaks・Ubuntu の上に ひな形 home を実際に当てる試験 (印が無い警告を含む)・ひな形 host から作った flake の評価・NixOS の VM 試験)
 ```
 
 `strata.secureBootShim` のオプション:
@@ -540,6 +543,40 @@ home-manager の設定は同じものを使え、ホストの OS に合わせて
 - 配布元が shim を更新して、MOK の扱いが変わると、鎖が切れることがあります。初回と shim の更新の後は、すぐ再起動できる状態で試してください。
 - ESP が小さいと世代が溜まって溢れます。`configurationLimit` を絞ってあります。
 - 不具合があったときに戻る手段 (別の起動媒体など) を用意してから使ってください。
+
+## 試験
+
+試験は3つの層があります。上ほど軽く、下ほど実機に近いです。
+
+| 層 | 確かめる範囲 | 打ち方 | かかる時間 |
+| --- | --- | --- | --- |
+| 評価の `checks` | NixOS・home-manager の評価、mkHome・mkHost の評価と食い違いの検査、項目・印・`strata-setup-host` の中身 (VM は使わない) | `nix flake check` | 数分 |
+| CI の Ubuntu への適用 | ひな形 home・ひな形 host から作った flake を、runner の Ubuntu に実際に当てる (印が無い警告を含む) | push で `.github/workflows/check.yml` が走る | 十数分 |
+| VM の試験 (画面つき) | ログイン画面から Hyprland に入れるか、日本語が打てるか、ssh の agent、portal、Hyprland の常駐の unit (下の判定の項目) | 下の2つ | 下を見る |
+
+VM の試験は、どちらも同じ判定 (`tests/session/verify.sh`) を使います。判定の項目は、Hyprland が動く・セッションの種類が wayland・
+`SSH_AUTH_SOCK` が `$XDG_RUNTIME_DIR/gcr/ssh`・`ssh-add` が agent と話せる・`hyprland-session.target`・waybar・cliphist・hyprpolkitagent・udiskie が active・
+portal の ScreenCast が答える (裏方が無いと 0 が返るので、0 でないことまで見る)・Hyprland の portal の裏方が動く・Hyprspace が載っている・`hyprctl configerrors` が空・失敗したユーザの unit が無い・
+日本語が打てる (GTK の入力欄で `nihongo` → 変換 → 確定が「日本語」になる) です。否が1つでもあれば失敗します。
+
+- **NixOS の VM 試験** (`tests/nixos-session.nix`): `nix build .#test-nixos-session -L`。標準の機械 (役割 workstation・users に alice) を
+  `testers.runNixOSTest` で起こし、alice の home (`lib.mkHome` の `homeConfigurations.nixos`) を alice として当てて (印の警告が出ないこと)、
+  GDM の自動ログインで Hyprland に入ります。判定のあと、NixOS の側 (`/etc/strata/host.json` に hyprland・項目の Exec が起動役の絶対パス・udisks2 と gcr-ssh-agent が動く) も確かめます。
+  描画は加速なし (ソフトウェア)。スクリーンショットは `./result/hyprland.png` に入ります。KVM が要ります。CI では別の job (`vm-test-nixos-session`) で走ります。`nix flake check` では走りません。
+- **Ubuntu の VM の試験** (`tests/ubuntu-vm/run.sh`): `nix run .#test-ubuntu-vm -- [--rebuild-base] [--virgl] [--keep]`。Ubuntu 24.04 の VM で、
+  この README の「NixOS 以外 (Ubuntu) で使う」の手順をなぞります。手元の作業ツリーの strata (push していない変更を含む) を VM に渡し、
+  ひな形 home から flake を作って switch (印が無い警告が出る) → `sudo strata-setup-host` → もう一度 switch (警告が出ない) →
+  GDM の自動ログインを `strata-hyprland` にして**再起動** → 判定 → スクリーンショット、の順です。
+  - 土台の image (cloud image + デスクトップ版 + Nix) は `${XDG_CACHE_HOME:-~/.cache}/strata-test/base.qcow2` に残して使い回します (`--rebuild-base` で作り直す)。
+    試験ごとの変更は、その上の使い捨ての差分 (qcow2 の backing file) に書き、終わったら消します
+  - ssh の鍵は毎回作る使い捨てで、転送は 127.0.0.1 の空きポートだけです。窓は出しません (`-display none`)
+  - `--virgl` はホストの GPU を使います (`virtio-vga-gl`・`egl-headless`。`screendump` が使えないので VM の中の `grim` で撮ります)
+  - 結果 (判定のログ・スクリーンショット・switch のログ) は `${XDG_CACHE_HOME:-~/.cache}/strata-test/last/` に残ります
+  - 土台が無い初回は 約 17 分 、土台がある 2 回目からは 約 7〜8 分 かかります。CI には入れません (時間と容量が大きい)
+
+試験の道具は、NixOS の側は nixpkgs の `testers.runNixOSTest`、Ubuntu の側は qemu と cloud-init です。
+Debian・Fedora なども試す、CI に載せるといった広がりが要るときは、[nix-vm-test](https://github.com/numtide/nix-vm-test) (NixOS の VM 試験の仕組みで他の配布元の image を試す) が候補です。
+今回は、デスクトップ版を入れた重い土台の使い回しと、手元の作業ツリーを渡す形が要るので、qemu を直接使っています。
 
 ## 検査
 
