@@ -303,6 +303,21 @@
       };
       apps = machine.apps // {
         ${system} = machine.apps.${system} // {
+          # ログインした Hyprland のセッションを項目ごとに判定する (tests/session/verify.sh)。実機でも、ログインした後に
+          # nix run github:lazyhoge/strata#verify-session で打てる。2つの VM の試験も、この入口を通す
+          verify-session = {
+            type = "app";
+            program = pkgs.lib.getExe (
+              pkgs.writeShellApplication {
+                name = "strata-verify-session";
+                runtimeInputs = with pkgs; [
+                  wtype
+                  zenity
+                ];
+                text = ''exec bash ${./tests/session/verify.sh} "$@"'';
+              }
+            );
+          };
           # Ubuntu の VM で README の手順をなぞる試験 (手元で打つ。CI には入れない。tests/ubuntu-vm/run.sh)
           test-ubuntu-vm = {
             type = "app";

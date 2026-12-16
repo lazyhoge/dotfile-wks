@@ -274,7 +274,7 @@ templates/host/                            機械の flake のひな形 (flake.n
 profiles/workstation/                      標準の役割 (nixos.nix・home.nix。strata.* の有効化・署名の鍵)。名前・値を受け取らない素のモジュール。名前・hardware・git・shim は mkHome・mkHost の側
 features/<機能>/                           機能ごとの部品。nixos.nix・home.nix・shared.nix (NixOS と home-manager が同じ値を読む定義)。core/nixos/ は全ホスト共通の設定
 tests/fixtures/hardware-configuration.nix  flake.nix の評価用の機械が使う仮の hardware
-tests/session/verify.sh                    VM の中で Hyprland のセッションを項目ごとに判定する (2つの VM の試験が共有)
+tests/session/verify.sh                    ログインした Hyprland のセッションを項目ごとに判定する (apps.verify-session。2つの VM の試験と実機が共有)
 tests/nixos-session.nix                    NixOS の VM 試験 (packages.test-nixos-session)
 tests/ubuntu-vm/run.sh                     Ubuntu の VM の試験 (apps.test-ubuntu-vm)
 .github/workflows/check.yml                CI (nix flake check・gitleaks・Ubuntu の上に ひな形 home を実際に当てる試験 (印が無い警告を含む)・ひな形 host から作った flake の評価・NixOS の VM 試験)
@@ -558,6 +558,13 @@ VM の試験は、どちらも同じ判定 (`tests/session/verify.sh`) を使い
 `SSH_AUTH_SOCK` が `$XDG_RUNTIME_DIR/gcr/ssh`・`ssh-add` が agent と話せる・`hyprland-session.target`・waybar・cliphist・hyprpolkitagent・udiskie が active・
 portal の ScreenCast が答える (裏方が無いと 0 が返るので、0 でないことまで見る)・Hyprland の portal の裏方が動く・Hyprspace が載っている・`hyprctl configerrors` が空・失敗したユーザの unit が無い・
 日本語が打てる (GTK の入力欄で `nihongo` → 変換 → 確定が「日本語」になる) です。否が1つでもあれば失敗します。
+
+**実機でも同じ判定を打てます。** Hyprland にログインした後、端末で次を打ちます (NixOS でも Ubuntu でも同じ。2つの VM の試験も、この入口を通しています)。
+入力欄が1つ開いて、`nihongo` と自動で打たれます (数秒。その間はキーボードに触らないでください)。
+
+```sh
+nix run github:lazyhoge/strata#verify-session
+```
 
 - **NixOS の VM 試験** (`tests/nixos-session.nix`): `nix build .#test-nixos-session -L`。標準の機械 (役割 workstation・users に alice) を
   `testers.runNixOSTest` で起こし、alice の home (`lib.mkHome` の `homeConfigurations.nixos`) を alice として当てて (印の警告が出ないこと)、

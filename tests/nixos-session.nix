@@ -73,9 +73,8 @@ pkgs.testers.runNixOSTest {
 
       user = "${user}"
       home = "${home}"
-      wtype = "${pkgs.wtype}/bin/wtype"
-      zenity = "${pkgs.zenity}/bin/zenity"
-      verify = "${./session/verify.sh}"
+      # 実機で打つのと同じ入口 (apps.verify-session。wtype と zenity を連れてくる)
+      verify = "${inputs.self.apps.${pkgs.stdenv.hostPlatform.system}.verify-session.program}"
 
       def as_user(cmd):
           return "runuser -u " + user + " -- env -u DISPLAY HOME=/home/" + user + " " + cmd
@@ -115,7 +114,7 @@ pkgs.testers.runNixOSTest {
           machine.wait_until_succeeds(as_user("env XDG_RUNTIME_DIR=/run/user/" + uid + " systemctl --user is-active gcr-ssh-agent.socket"), timeout=60)
 
       with subtest("セッションの判定 (tests/session/verify.sh)"):
-          code, out = machine.execute(as_user("env WTYPE=" + wtype + " ZENITY=" + zenity + " bash " + verify + " 2>&1"))
+          code, out = machine.execute(as_user(verify + " 2>&1"))
           print(out)
           machine.screenshot("hyprland")
           assert code == 0, "verify.sh に否の項目がある"

@@ -147,7 +147,7 @@ if [ "$rebuild_base" -eq 1 ] || [ ! -s "$base" ]; then
   boot "$work/base.qcow2" soft || exit 1
   {
     sshc 'cloud-init status --wait >/dev/null 2>&1; sudo apt-get update -qq' &&
-    sshc 'sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ubuntu-desktop-minimal zenity >/dev/null 2>&1; test -e /usr/share/wayland-sessions/ubuntu.desktop' &&
+    sshc 'sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ubuntu-desktop-minimal >/dev/null 2>&1; test -e /usr/share/wayland-sessions/ubuntu.desktop' &&
     sshc 'curl -fsSL https://nixos.org/nix/install | sh -s -- --daemon --yes >/tmp/nix-install.log 2>&1' &&
     sshc 'echo "experimental-features = nix-command flakes" | sudo tee -a /etc/nix/nix.conf >/dev/null; sudo systemctl restart nix-daemon' &&
     # 土台に Nix が入り、flakes が有効なこと (次の回から nix を使う)
@@ -251,12 +251,8 @@ fi
 sleep 15
 
 say "判定 (tests/session/verify.sh)"
-sshc 'bash -s' > "$work/wtype-path" 2>/dev/null <<'SH'
-. /etc/profile.d/nix.sh
-nix build --no-link --print-out-paths --inputs-from "path:$HOME/strata-src" nixpkgs#wtype
-SH
-wtype_dir="$(tail -1 "$work/wtype-path")"
-sshc "WTYPE=$wtype_dir/bin/wtype bash \$HOME/strata-src/tests/session/verify.sh" > "$last/verify.log" 2>&1
+# 実機で打つのと同じ入口 (apps.verify-session。wtype と zenity を連れてくる)。nix が作る経過は別のログへ
+sshc '. /etc/profile.d/nix.sh; nix run "path:$HOME/strata-src#verify-session"' > "$last/verify.log" 2> "$last/verify-stderr.log"
 verify_rc=$?
 cat "$last/verify.log"
 shot "$last/screenshot.png"
