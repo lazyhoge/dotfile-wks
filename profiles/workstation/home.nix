@@ -1,26 +1,15 @@
-# 「標準の機械」の home-manager (部品 homeModules.* を1つずつ読む)。lib.mkMachine (lib/default.nix) が組む
+# 「標準の機械」の home-manager (部品 homeModules.default を読み、有効にする機能を並べる)。lib.mkMachine (lib/default.nix) が組む
 
 {
   config,
   inputs,
+  lib,
   username,
   git,
   ...
 }:
 {
-  imports = [
-    inputs.self.homeModules.shell
-    inputs.self.homeModules.git
-    inputs.self.homeModules.ssh
-    inputs.self.homeModules.devtools
-    inputs.self.homeModules.desktop-apps
-    inputs.self.homeModules.wezterm
-    inputs.self.homeModules.hyprland
-    inputs.self.homeModules.host-os
-    inputs.self.homeModules.browser
-    inputs.self.homeModules.fonts
-    inputs.self.homeModules.fcitx5
-  ];
+  imports = [ inputs.self.homeModules.default ];
 
   # username は mkMachine の extraSpecialArgs から受け取る
   home = {
@@ -29,8 +18,20 @@
     stateVersion = "26.05";
   };
 
-  # fcitx5 は home-manager 側に置く (試し)。NixOS 側 strata.fcitx5 とはどちらか一方だけ有効にする。
-  strata.fcitx5.enable = true;
+  # 有効にする機能。利用者は `strata.<機能>.enable = false` で1つだけ切れる。
+  strata = {
+    shell.enable = lib.mkDefault true;
+    git.enable = lib.mkDefault true;
+    ssh.enable = lib.mkDefault true;
+    devtools.enable = lib.mkDefault true;
+    desktopApps.enable = lib.mkDefault true;
+    wezterm.enable = lib.mkDefault true;
+    browser.enable = lib.mkDefault true;
+    fonts.enable = lib.mkDefault true;
+    hyprland.enable = lib.mkDefault true;
+    # fcitx5 は home-manager 側に置く (試し)。NixOS 側 strata.fcitx5 とはどちらか一方だけ有効にする。
+    fcitx5.enable = lib.mkDefault true;
+  };
 
   # git の名前とメールは mkMachine の引数 git から受ける (部品の git.nix には入れない)
   programs.git.settings.user = {

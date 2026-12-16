@@ -88,12 +88,23 @@
           inputs.self.homeModules.host-os
           inputs.self.homeModules.fonts
           {
+            strata = {
+              hostOs = "genericLinux";
+              shell.enable = true;
+              git.enable = true;
+              ssh.enable = true;
+              devtools.enable = true;
+              desktopApps.enable = true;
+              wezterm.enable = true;
+              browser.enable = true;
+              fonts.enable = true;
+              hyprland.enable = true;
+            };
             home = {
               username = "example-user";
               homeDirectory = "/home/example-user";
               stateVersion = "26.05";
             };
-            strata.hostOs = "genericLinux";
             programs.git.settings.user = {
               name = "Example User";
               email = "user@example.invalid";
@@ -159,6 +170,24 @@
         fonts = ./features/fonts/home.nix;
         fcitx5 = ./features/fcitx5/home.nix;
         hyprland = ./features/hyprland/home;
+        # 全部の機能と host-os を読む。読んだだけでは何も有効にならない (strata.<機能>.enable で有効にする)。
+        # nixosModules.default と対。
+        # 並び (hyprland が host-os・browser・fonts より先) は home.packages の並びを保つため (drvPath を変えない)。
+        default = {
+          imports = [
+            inputs.self.homeModules.shell
+            inputs.self.homeModules.git
+            inputs.self.homeModules.ssh
+            inputs.self.homeModules.devtools
+            inputs.self.homeModules.desktop-apps
+            inputs.self.homeModules.wezterm
+            inputs.self.homeModules.hyprland
+            inputs.self.homeModules.browser
+            inputs.self.homeModules.host-os
+            inputs.self.homeModules.fonts
+            inputs.self.homeModules.fcitx5
+          ];
+        };
       };
 
       # ------------------------------------------------------------------

@@ -72,8 +72,10 @@ let
   };
 in
 {
-  # 照合に失敗しても switch は止めない (設定は動いているので、知らせるだけでよい)。
-  home.activation.fcitx5ConfigDrift = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    ${lib.getExe check} || warnEcho "fcitx5 の設定を宣言と照合できなかった、またはずれている (上の出力を参照)"
-  '';
+  config = lib.mkIf config.strata.hyprland.enable {
+    # 照合に失敗しても switch は止めない (設定は動いているので、知らせるだけでよい)。
+    home.activation.fcitx5ConfigDrift = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      ${lib.getExe check} || warnEcho "fcitx5 の設定を宣言と照合できなかった、またはずれている (上の出力を参照)"
+    '';
+  };
 }

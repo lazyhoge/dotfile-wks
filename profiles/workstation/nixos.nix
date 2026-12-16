@@ -22,20 +22,20 @@
   # ------------------------------------------------------------------
   strata = {
     secureBootShim = {
-      enable = true;
+      enable = lib.mkDefault true;
       loaderDirs = [
         "nixos-shim"
         "ubuntu"
       ];
     };
 
-    audio.enable = true;
+    audio.enable = lib.mkDefault true;
     # fcitx5 は home-manager 側 (profiles/workstation/home.nix の strata.fcitx5) に試しに移した。戻すときは README の「fcitx5 を NixOS 側へ戻す」
-    fcitx5.enable = false;
-    fonts.enable = true;
-    gnome.enable = true;
-    hyprland.enable = true;
-    wireshark.enable = true;
+    fcitx5.enable = lib.mkDefault false;
+    fonts.enable = lib.mkDefault true;
+    gnome.enable = lib.mkDefault true;
+    hyprland.enable = lib.mkDefault true;
+    wireshark.enable = lib.mkDefault true;
   };
 
   # GNOME は i18n.inputMethod を ibus で mkDefault 有効にし、GTK_IM_MODULE=ibus などを全セッションに出す。

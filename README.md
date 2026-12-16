@@ -69,6 +69,12 @@ firmware の鍵を触れない機械 (BIOS の管理者パスワードが分か�
             useUserPackages = true;
             users.alice = {
               imports = [ strata.homeModules.shell strata.homeModules.git strata.homeModules.devtools ];
+              # 部品は import しただけでは何も有効にならない。使う機能を選ぶ
+              strata = {
+                shell.enable = true;
+                git.enable = true;
+                devtools.enable = true;
+              };
               home.stateVersion = "26.05";
               # git の名前とメールは利用者が決める (部品は入れない)
               programs.git.settings.user = {
@@ -84,7 +90,8 @@ firmware の鍵を触れない機械 (BIOS の管理者パスワードが分か�
 }
 ```
 
-単独の home-manager (`homeManagerConfiguration`) で使うなら、`modules = [ strata.homeModules.devtools { ... } ]` とします。
+単独の home-manager (`homeManagerConfiguration`) で使うなら、`modules = [ strata.homeModules.devtools { strata.devtools.enable = true; ... } ]` とします。
+すべての機能をまとめて読むなら `strata.homeModules.default` です (`nixosModules.default` と対)。読んだだけでは何も有効にならず、`strata.<名前>.enable = true` で選びます。`strata.hostOs` (`nixos` か `genericLinux`) だけは必須です。
 VS Code (`homeModules.desktop-apps`) は unfree なので、`pkgs` を `config.allowUnfree = true` で作るか、
 NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してください (`nixosModules.core` は `allowUnfree` を既定で許可します)。
 
@@ -127,21 +134,24 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 
 | 部品 | 中身 |
 | --- | --- |
-| `homeModules.shell` | zsh (補完・色付け・履歴検索)・fzf・eza・starship |
-| `homeModules.git` | `programs.git` の共通の設定。**名前とメールは含まない** (利用者が `programs.git.settings.user` で設定)。`strata.git.signingKey` に公開鍵のパスを入れると SSH 署名を有効にする (既定は署名しない) |
-| `homeModules.ssh` | `programs.ssh` の共通の設定 (`AddKeysToAgent`・github.com のみ)。agent は GNOME の gcr-ssh-agent を使い、`SSH_AUTH_SOCK` を zsh にも届ける |
-| `homeModules.devtools` | direnv (nix-direnv)・glab・端末の道具 (ripgrep・fd・bat・jq・btop・gh・zoxide)・neovim (`EDITOR`・`vi`・`vim`)。デスクトップには依存しない |
-| `homeModules.desktop-apps` | 画面のアプリ。VS Code と拡張 (direnv を含む)・drawio・remmina。wireshark は NixOS 側 (`strata.wireshark`) |
-| `homeModules.wezterm` | WezTerm (日本語フォント) |
-| `homeModules.hyprland` | Hyprland のデスクトップ一式 (waybar・rofi・mako・cliphist・udiskie・カーソル・テーマ・portal・fcitx5 の宣言との照合) |
-| `homeModules.browser` | Vivaldi (Wayland ネイティブ・fcitx5 で日本語入力。unfree) |
+| `homeModules.shell` (`strata.shell.enable`) | zsh (補完・色付け・履歴検索)・fzf・eza・starship |
+| `homeModules.git` (`strata.git.enable`) | `programs.git` の共通の設定。**名前とメールは含まない** (利用者が `programs.git.settings.user` で設定)。`strata.git.signingKey` に公開鍵のパスを入れると SSH 署名を有効にする (既定は署名しない) |
+| `homeModules.ssh` (`strata.ssh.enable`) | `programs.ssh` の共通の設定 (`AddKeysToAgent`・github.com のみ)。agent は GNOME の gcr-ssh-agent を使い、`SSH_AUTH_SOCK` を zsh にも届ける |
+| `homeModules.devtools` (`strata.devtools.enable`) | direnv (nix-direnv)・glab・端末の道具 (ripgrep・fd・bat・jq・btop・gh・zoxide)・neovim (`EDITOR`・`vi`・`vim`)。デスクトップには依存しない |
+| `homeModules.desktop-apps` (`strata.desktopApps.enable`) | 画面のアプリ。VS Code と拡張 (direnv を含む)・drawio・remmina。wireshark は NixOS 側 (`strata.wireshark`) |
+| `homeModules.wezterm` (`strata.wezterm.enable`) | WezTerm (日本語フォント) |
+| `homeModules.hyprland` (`strata.hyprland.enable`) | Hyprland のデスクトップ一式 (waybar・rofi・mako・cliphist・udiskie・カーソル・テーマ・portal・fcitx5 の宣言との照合) |
+| `homeModules.browser` (`strata.browser.enable`) | Vivaldi (Wayland ネイティブ・fcitx5 で日本語入力。unfree) |
 | `homeModules.host-os` | `strata.hostOs` (`nixos` か `genericLinux`)。`genericLinux` (Ubuntu など NixOS 以外) では `targets.genericLinux` と GPU の設定を有効にし、どちらでも、`strata.hostOs` と実際の OS が食い違うと activation で止める |
-| `homeModules.fonts` | フォント (Noto CJK + UDEV Gothic) と既定のフォント。一覧は NixOS の `strata.fonts` と共通 (`features/fonts/shared.nix`) |
+| `homeModules.fonts` (`strata.fonts.enable`) | フォント (Noto CJK + UDEV Gothic) と既定のフォント。一覧は NixOS の `strata.fonts` と共通 (`features/fonts/shared.nix`) |
 | `homeModules.fcitx5` | `strata.fcitx5.enable`。fcitx5 + mozc を home-manager 側に置く。NixOS の `strata.fcitx5` とはどちらか一方だけ有効にする |
+| `homeModules.default` | 上のすべてをまとめて読む (読んだだけでは何も有効にならない)。機能の option は `strata.{shell,git,ssh,devtools,desktopApps,wezterm,hyprland,browser,fonts,fcitx5}.enable` (`host-os` は機能ではなく値の `strata.hostOs`) |
+
+標準の機械 (`profiles/workstation`) は、有効にする機能を `lib.mkDefault true` で並べています。機械ごとの flake の `homeModules` / `nixosModules` で `strata.<名前>.enable = false;` と書くだけで、機能を1つ切れます。
 
 ### Hyprland
 
-`strata.hyprland.enable = true` (NixOS) と `homeModules.hyprland` (home-manager) で入ります。
+`strata.hyprland.enable = true` (NixOS) と、home-manager 側の `strata.hyprland.enable = true` (`homeModules.hyprland`) で入ります。
 
 - **NixOS は「この機械で Hyprland にログインできる」ことだけ**を持ちます (`services.displayManager.sessionPackages` と、GNOME が無くても要る `hardware.graphics`・polkit・XWayland・dconf)。`programs.hyprland` は使いません
 - **デスクトップの中身は home-manager** が持ちます。Hyprland 本体の設定・portal (`xdg-desktop-portal-hyprland` と `-gtk`)・waybar などです。portal は home-manager の `xdg.portal` が `~/.nix-profile` に置き、`NIX_XDG_DESKTOP_PORTAL_DIR` (systemd のユーザの環境) で指します

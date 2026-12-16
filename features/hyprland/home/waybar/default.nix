@@ -1,4 +1,9 @@
-{ config, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   rofi = config.programs.rofi.finalPackage;
@@ -46,149 +51,151 @@ let
   sysmon = "${pkgs.systemd}/bin/systemctl --user stop strata-sysmon.service 2>/dev/null || ${pkgs.systemd}/bin/systemd-run --user --collect --quiet --unit=strata-sysmon --description='btop (waybar から起動)' ${pkgs.wezterm}/bin/wezterm start --always-new-process --class strata-sysmon -- ${pkgs.btop}/bin/btop";
 in
 {
-  programs.waybar = {
-    enable = true;
-    # Hyprland の exec-once ではなく systemd ユーザユニットで起動する。
-    # exec-once 起動だと waybar が一度落ちたら再ログインまで戻らず、stderr の
-    # 行き先も無いので落ちた理由が残らない。ユニットなら Restart=on-failure で
-    # 復帰し、home-manager switch でも確実に再起動され、ログは
-    # `journalctl --user -u waybar` で読める。
-    #
-    # 紐づけ先は graphical-session.target ではなく hyprland-session.target。
-    # 前者は一度上がると Hyprland を抜けても active のままで
-    # (BindsTo を張っている hyprland-session / gnome-session 側が止まっても
-    # graphical-session 自体は止まらない)、再ログインしても状態が変わらない。
-    # WantedBy= はターゲットが start するときにしか効かないので、waybar は
-    # Wayland ソケットを失って落ちたきり二度と上がってこない
-    # (Restart=on-failure が数回空振りして start limit に当たり failed のまま)。
-    # hyprland-session.target なら Hyprland 自身が起動時に
-    # `systemctl --user stop → start` で毎回張り直す
-    # (home-manager の hyprland モジュールが exec-once に仕込む) ので、
-    # セッションを抜けて入り直すたびに waybar も付いてくる。
-    systemd = {
+  config = lib.mkIf config.strata.hyprland.enable {
+    programs.waybar = {
       enable = true;
-      # 26.05 で target (単数・文字列) は targets (複数・リスト) になった。
-      targets = [ "hyprland-session.target" ];
+      # Hyprland の exec-once ではなく systemd ユーザユニットで起動する。
+      # exec-once 起動だと waybar が一度落ちたら再ログインまで戻らず、stderr の
+      # 行き先も無いので落ちた理由が残らない。ユニットなら Restart=on-failure で
+      # 復帰し、home-manager switch でも確実に再起動され、ログは
+      # `journalctl --user -u waybar` で読める。
+      #
+      # 紐づけ先は graphical-session.target ではなく hyprland-session.target。
+      # 前者は一度上がると Hyprland を抜けても active のままで
+      # (BindsTo を張っている hyprland-session / gnome-session 側が止まっても
+      # graphical-session 自体は止まらない)、再ログインしても状態が変わらない。
+      # WantedBy= はターゲットが start するときにしか効かないので、waybar は
+      # Wayland ソケットを失って落ちたきり二度と上がってこない
+      # (Restart=on-failure が数回空振りして start limit に当たり failed のまま)。
+      # hyprland-session.target なら Hyprland 自身が起動時に
+      # `systemctl --user stop → start` で毎回張り直す
+      # (home-manager の hyprland モジュールが exec-once に仕込む) ので、
+      # セッションを抜けて入り直すたびに waybar も付いてくる。
+      systemd = {
+        enable = true;
+        # 26.05 で target (単数・文字列) は targets (複数・リスト) になった。
+        targets = [ "hyprland-session.target" ];
+      };
+      # CSS の実体は同ディレクトリの style.css
+      style = ./style.css;
+      settings = [
+        {
+          "layer" = "top";
+          "position" = "top";
+          # mpd / custom/cava-internal / backlight は載せない。
+          # mpd サーバも cava も未導入で、/sys/class/backlight も空のデスクトップ機。
+          # 存在しないものを指すモジュールは、黙って無反応なクリック領域になるだけ。
+          modules-left = [
+            "custom/launcher"
+            "hyprland/workspaces"
+          ];
+          modules-center = [
+            "clock"
+          ];
+          modules-right = [
+            "pulseaudio"
+            # システムの監視はひとまとまりに置く。どれを押しても btop が開く (→ sysmon)。
+            "memory"
+            "cpu"
+            "temperature"
+            "network"
+            "custom/powermenu"
+            "tray"
+          ];
+          # on-click のコマンドは絶対パスで書く。waybar は /bin/sh -c で起動するため
+          # PATH に依存すると、名前が変わったり未導入だったときに無反応になるだけで
+          # エラーも出ない (rofi2 / default_wall / wallpaper_random がその状態だった)。
+          "custom/launcher" = {
+            "format" = " ";
+            "on-click" = "pkill rofi || ${rofi}/bin/rofi -show drun ${rofiNearWest}";
+            "tooltip" = false;
+          };
+          # ボタンのクリックでそのワークスペースへ移る (waybar の既定動作)。
+          # style.css の #workspaces はモジュール未掲載のまま宙に浮いていた。
+          "hyprland/workspaces" = {
+            "format" = "{id}";
+            "sort-by-number" = true;
+          };
+          "pulseaudio" = {
+            "scroll-step" = 1;
+            "format" = "{icon} {volume}%";
+            "format-muted" = "󰖁 Muted";
+            # Nerd Font の私用領域の文字は編集の途中で落ちて空文字になりやすい
+            # (c4a6248 で U+F026-F028 が消えた)。中身は U+F057F / F0580 / F057E。
+            "format-icons" = {
+              "default" = [
+                "󰕿"
+                "󰖀"
+                "󰕾"
+              ];
+            };
+            "on-click" = "${pkgs.pamixer}/bin/pamixer -t";
+            # 右クリックで出力先を選ぶ。接続中だけ現れるシンクもあるので、
+            # GUI ミキサ (未導入) を開くより都度選べる方が早い。
+            "on-click-right" = "pkill rofi || ${sinkMenu}/bin/waybar-sink-menu ${rofiNearEast}";
+            "tooltip" = false;
+          };
+          "clock" = {
+            "interval" = 1;
+            # 曜日を日本語にするため locale を明示する (%a → 水)。locale を効かせるには
+            # 書式に L が要る (std::format の仕様。waybar のカレンダーも {:L%a} と書く)。
+            "locale" = "ja_JP.UTF-8";
+            "format" = "{:L%H:%M  %m/%d(%a)}";
+            "tooltip" = true;
+            # `{=...}` は arg-id として不正で、waybar が毎秒
+            # "clock: format error: invalid arg-id in format string" を吐いていた。
+            "tooltip-format" = "{:L%Y年%m月%d日(%a)}\n<tt>{calendar}</tt>";
+          };
+          # CPU とメモリは傾向が分かれば足りるので 1 秒ごとから落とす。
+          "memory" = {
+            "interval" = 5;
+            "format" = "󰻠 {percentage}%";
+            "states" = {
+              "warning" = 85;
+            };
+            "tooltip-format" = "{used:0.1f} / {total:0.1f} GiB\nswap {swapUsed:0.1f} / {swapTotal:0.1f} GiB";
+            "on-click" = sysmon;
+          };
+          "cpu" = {
+            "interval" = 5;
+            "format" = "󰍛 {usage}%";
+            "tooltip-format" = "load {load}  {avg_frequency} GHz";
+            "on-click" = sysmon;
+          };
+          "temperature" = {
+            "input-filename" = "temp1_input";
+            "critical-threshold" = 85;
+            "format" = "󰔏 {temperatureC}°C";
+            "on-click" = sysmon;
+          };
+          "network" = {
+            "format-disconnected" = "󰯡";
+            "format-ethernet" = "󰒢";
+            "format-linked" = "󰖪";
+            "format-wifi" = "󰖩";
+            # バーにはアイコンだけ出し、接続先・アドレス・速度は tooltip で見る。
+            # 速度は interval 秒ごとの平均なので、1 秒ごとに更新する必要は無い。
+            "interval" = 5;
+            "tooltip" = true;
+            "tooltip-format-ethernet" =
+              "{ifname}  {ipaddr}/{cidr}\n↓ {bandwidthDownBytes}  ↑ {bandwidthUpBytes}";
+            "tooltip-format-wifi" =
+              "{essid} ({signalStrength}%)  {ipaddr}/{cidr}\n↓ {bandwidthDownBytes}  ↑ {bandwidthUpBytes}";
+            "tooltip-format-linked" = "{ifname}: IP アドレス無し";
+            "tooltip-format-disconnected" = "未接続";
+            "on-click" = "${detach} ${pkgs.networkmanagerapplet}/bin/nm-connection-editor";
+          };
+          "custom/powermenu" = {
+            "format" = "";
+            "on-click" = "pkill rofi || ${powermenu}/bin/waybar-powermenu ${rofiNearEast}";
+            "tooltip" = false;
+          };
+          "tray" = {
+            "icon-size" = 15;
+            "spacing" = 5;
+          };
+        }
+      ];
     };
-    # CSS の実体は同ディレクトリの style.css
-    style = ./style.css;
-    settings = [
-      {
-        "layer" = "top";
-        "position" = "top";
-        # mpd / custom/cava-internal / backlight は載せない。
-        # mpd サーバも cava も未導入で、/sys/class/backlight も空のデスクトップ機。
-        # 存在しないものを指すモジュールは、黙って無反応なクリック領域になるだけ。
-        modules-left = [
-          "custom/launcher"
-          "hyprland/workspaces"
-        ];
-        modules-center = [
-          "clock"
-        ];
-        modules-right = [
-          "pulseaudio"
-          # システムの監視はひとまとまりに置く。どれを押しても btop が開く (→ sysmon)。
-          "memory"
-          "cpu"
-          "temperature"
-          "network"
-          "custom/powermenu"
-          "tray"
-        ];
-        # on-click のコマンドは絶対パスで書く。waybar は /bin/sh -c で起動するため
-        # PATH に依存すると、名前が変わったり未導入だったときに無反応になるだけで
-        # エラーも出ない (rofi2 / default_wall / wallpaper_random がその状態だった)。
-        "custom/launcher" = {
-          "format" = " ";
-          "on-click" = "pkill rofi || ${rofi}/bin/rofi -show drun ${rofiNearWest}";
-          "tooltip" = false;
-        };
-        # ボタンのクリックでそのワークスペースへ移る (waybar の既定動作)。
-        # style.css の #workspaces はモジュール未掲載のまま宙に浮いていた。
-        "hyprland/workspaces" = {
-          "format" = "{id}";
-          "sort-by-number" = true;
-        };
-        "pulseaudio" = {
-          "scroll-step" = 1;
-          "format" = "{icon} {volume}%";
-          "format-muted" = "󰖁 Muted";
-          # Nerd Font の私用領域の文字は編集の途中で落ちて空文字になりやすい
-          # (c4a6248 で U+F026-F028 が消えた)。中身は U+F057F / F0580 / F057E。
-          "format-icons" = {
-            "default" = [
-              "󰕿"
-              "󰖀"
-              "󰕾"
-            ];
-          };
-          "on-click" = "${pkgs.pamixer}/bin/pamixer -t";
-          # 右クリックで出力先を選ぶ。接続中だけ現れるシンクもあるので、
-          # GUI ミキサ (未導入) を開くより都度選べる方が早い。
-          "on-click-right" = "pkill rofi || ${sinkMenu}/bin/waybar-sink-menu ${rofiNearEast}";
-          "tooltip" = false;
-        };
-        "clock" = {
-          "interval" = 1;
-          # 曜日を日本語にするため locale を明示する (%a → 水)。locale を効かせるには
-          # 書式に L が要る (std::format の仕様。waybar のカレンダーも {:L%a} と書く)。
-          "locale" = "ja_JP.UTF-8";
-          "format" = "{:L%H:%M  %m/%d(%a)}";
-          "tooltip" = true;
-          # `{=...}` は arg-id として不正で、waybar が毎秒
-          # "clock: format error: invalid arg-id in format string" を吐いていた。
-          "tooltip-format" = "{:L%Y年%m月%d日(%a)}\n<tt>{calendar}</tt>";
-        };
-        # CPU とメモリは傾向が分かれば足りるので 1 秒ごとから落とす。
-        "memory" = {
-          "interval" = 5;
-          "format" = "󰻠 {percentage}%";
-          "states" = {
-            "warning" = 85;
-          };
-          "tooltip-format" = "{used:0.1f} / {total:0.1f} GiB\nswap {swapUsed:0.1f} / {swapTotal:0.1f} GiB";
-          "on-click" = sysmon;
-        };
-        "cpu" = {
-          "interval" = 5;
-          "format" = "󰍛 {usage}%";
-          "tooltip-format" = "load {load}  {avg_frequency} GHz";
-          "on-click" = sysmon;
-        };
-        "temperature" = {
-          "input-filename" = "temp1_input";
-          "critical-threshold" = 85;
-          "format" = "󰔏 {temperatureC}°C";
-          "on-click" = sysmon;
-        };
-        "network" = {
-          "format-disconnected" = "󰯡";
-          "format-ethernet" = "󰒢";
-          "format-linked" = "󰖪";
-          "format-wifi" = "󰖩";
-          # バーにはアイコンだけ出し、接続先・アドレス・速度は tooltip で見る。
-          # 速度は interval 秒ごとの平均なので、1 秒ごとに更新する必要は無い。
-          "interval" = 5;
-          "tooltip" = true;
-          "tooltip-format-ethernet" =
-            "{ifname}  {ipaddr}/{cidr}\n↓ {bandwidthDownBytes}  ↑ {bandwidthUpBytes}";
-          "tooltip-format-wifi" =
-            "{essid} ({signalStrength}%)  {ipaddr}/{cidr}\n↓ {bandwidthDownBytes}  ↑ {bandwidthUpBytes}";
-          "tooltip-format-linked" = "{ifname}: IP アドレス無し";
-          "tooltip-format-disconnected" = "未接続";
-          "on-click" = "${detach} ${pkgs.networkmanagerapplet}/bin/nm-connection-editor";
-        };
-        "custom/powermenu" = {
-          "format" = "";
-          "on-click" = "pkill rofi || ${powermenu}/bin/waybar-powermenu ${rofiNearEast}";
-          "tooltip" = false;
-        };
-        "tray" = {
-          "icon-size" = 15;
-          "spacing" = 5;
-        };
-      }
-    ];
   };
 }
