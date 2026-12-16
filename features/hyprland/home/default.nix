@@ -11,6 +11,7 @@
     ./waybar
     ./cursor.nix
     ./hyprland-environment.nix
+    ./polkit.nix
     ./portal.nix
     ./theme.nix
     ./udiskie.nix
