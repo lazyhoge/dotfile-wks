@@ -34,6 +34,19 @@
           email = "user@example.invalid";
         };
         hardware = ./tests/fixtures/hardware-configuration.nix;
+        # この機械の値 (Secure Boot の shim と ESP の位置) は、役割 (profiles/workstation) ではなく機械の側に書く
+        nixosModules = [
+          {
+            strata.secureBootShim = {
+              enable = true;
+              loaderDirs = [
+                "nixos-shim"
+                "ubuntu"
+              ];
+            };
+            boot.loader.efi.efiSysMountPoint = "/boot/efi";
+          }
+        ];
       };
 
       # 利用者の立場の試験。部品だけで組み、specialArgs を渡さない。実機では使わない。
