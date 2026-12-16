@@ -171,6 +171,7 @@
       hasFeaturePackage =
         names: homeLib.filter (n: homeLib.any (pre: homeLib.hasPrefix pre n) featurePackagePrefixes) names;
       drvOf = x: builtins.unsafeDiscardStringContext x.drvPath;
+      hostContract = import ./lib/host-contract.nix;
       # Secure Boot の shim を使わない機械の評価に要る最小のブートローダ (grub の assertion を避ける)
       bootloaderForEval = {
         boot.loader.systemd-boot.enable = true;
@@ -549,6 +550,95 @@
               grep -q sudo err.log
               touch $out
             '';
+
+        # NixOS の構成が置く印 (environment.etc."strata/host.json") に、有効な機能 (hyprland) が入っている。
+        # 切った構成では入っていない。
+        nixos-host-stamp =
+          let
+            features =
+              extra:
+              (builtins.fromJSON
+                (mkHostAlice extra).nixosConfigurations.alice-box.config.environment.etc."strata/host.json".text
+              );
+            on = features { };
+            off = features { strata.hyprland.enable = false; };
+          in
+          if
+            on.contract == hostContract.version
+            && homeLib.elem "hyprland" on.features
+            && !(homeLib.elem "hyprland" off.features)
+          then
+            evalCheck "nixos-host-stamp" [
+              on
+              off
+            ]
+          else
+            throw "NixOS の印 (/etc/strata/host.json) の features が、有効な機能と合わない";
+
+        # 適用の時点の印の検査 (features/host-os/home.nix の activation と同じ mkStampCheck) を、実際に走らせる。
+        # 足りる印では何も言わず 0。足りない印・印が無い・contract が違うときは警告を出して 0。strict では非 0。
+        host-stamp-check =
+          let
+            requirements = [ "hyprland" ];
+            run =
+              strict:
+              hostContract.mkStampCheck {
+                inherit pkgs strict requirements;
+                fix = "直し方 $f";
+              };
+            enough = pkgs.writeText "enough.json" (hostContract.stampText [ "hyprland" ]);
+            lacking = pkgs.writeText "lacking.json" (hostContract.stampText [ ]);
+            otherVersion = pkgs.writeText "other.json" (
+              builtins.toJSON {
+                contract = hostContract.version + 1;
+                features = [ "hyprland" ];
+              }
+            );
+            # NixOS の構成が実際に置く印 (機能を切った構成と、そのままの構成)
+            nixosStamp =
+              extra:
+              pkgs.writeText "nixos-stamp.json"
+                (mkHostAlice extra).nixosConfigurations.alice-box.config.environment.etc."strata/host.json".text;
+          in
+          pkgs.runCommand "host-stamp-check" { } ''
+            # 何も言わず 0
+            ok() {
+              msg="$(STRATA_HOST_STAMP="$2" "$1" 2>&1)"
+              [ -z "$msg" ] || { echo "足りる印なのに出力がある: $msg" >&2; exit 1; }
+            }
+            # 警告を出して 0
+            warn() {
+              msg="$(STRATA_HOST_STAMP="$2" "$1" 2>&1)" || { echo "警告だけのはずが非 0 ($2)" >&2; exit 1; }
+              case "$msg" in *"用意が足りない"*"直し方 hyprland"*) ;; *) echo "警告が出ていない ($2): $msg" >&2; exit 1 ;; esac
+            }
+            # 非 0
+            fail() {
+              if STRATA_HOST_STAMP="$2" "$1" 2>/dev/null; then echo "strict なのに 0 ($2)" >&2; exit 1; fi
+            }
+            ok ${homeLib.getExe (run false)} ${enough}
+            ok ${homeLib.getExe (run true)} ${enough}
+            ok ${homeLib.getExe (run false)} ${nixosStamp { }}
+            warn ${homeLib.getExe (run false)} ${lacking}
+            warn ${homeLib.getExe (run false)} /nonexistent/host.json
+            warn ${homeLib.getExe (run false)} ${otherVersion}
+            warn ${homeLib.getExe (run false)} ${nixosStamp { strata.hyprland.enable = false; }}
+            fail ${homeLib.getExe (run true)} ${lacking}
+            fail ${homeLib.getExe (run true)} /nonexistent/host.json
+            fail ${homeLib.getExe (run true)} ${otherVersion}
+            # 要求が無い home は、印が無くても何も言わない
+            msg="$(STRATA_HOST_STAMP=/nonexistent ${
+              homeLib.getExe (
+                hostContract.mkStampCheck {
+                  inherit pkgs;
+                  strict = true;
+                  requirements = [ ];
+                  fix = "";
+                }
+              )
+            } 2>&1)"
+            [ -z "$msg" ]
+            touch $out
+          '';
 
         # 全部の機能を無効にした home (homeModules.default だけ) が評価でき、機能のパッケージが入っていない。
         feature-all-disabled =
