@@ -1,12 +1,11 @@
-# 例 (この repo の flake の中で、den で組む)。flake.nix の例の機械 machine・例の home machineHome と同じ組み合わせ。
-# 評価の試験と見本のための仮の値。使う側の見本は tests/den-consumer/。
-#   機械 (OS)  : aspect example-host-den が、OS の分を選ぶ。機械の側のユーザは、アカウントを作るだけ。
+# 例 (この repo の flake の中で、den で組む)。評価の試験と見本のための仮の値。使う側の見本は tests/den-consumer/。
+#   機械 (OS)  : aspect example-host-den が、OS の分を選ぶ。アカウントは機械の aspect の strata.users が作る。
 #   home       : 単独の home-manager (den.homes)。ユーザの aspect example-user が、home の分を選ぶ。OS とは別に当てる。
-# 出力名は今の出力 (example-host・homeConfigurations.nixos など) とぶつからない名前にする。
-# 機械の hostName は今の例と揃える (名前は生成物に入るので、揃えないと生成物の比較ができない)。
+# 全体の設定 (ユーザの aspect の OS の分を機械へ届けない・単独の home の既定・nix run .#switch) は、
+# 使う側と同じ denModules.base (den-module.nix) が足す。
+# 機械の hostName は、評価の試験と見本で同じにして、生成物の比較ができるようにする (名前は生成物に入る)。
 {
   den,
-  inputs,
   lib,
   strata,
   ...
@@ -16,32 +15,14 @@ let
   username = "example-user";
 in
 {
-  # --- 全体の設定 ---------------------------------------------------------
-  # ユーザの aspect の nixos の分は機械へ届けない (den の移行用の既定 user-aspects・mutual-provider を切る。OS の分は機械の aspect が選ぶ)
-  den.migrations.user-host-content.acknowledged = true;
-
-  # home は OS とは別に当てる単独の home-manager。osConfig は渡さない (今の lib.mkHome と同じ)。
-  # pkgs は今の mkHome と同じく unfree を許す
-  den.schema.home =
-    { home, ... }:
-    {
-      config.pkgs = import inputs.nixpkgs {
-        inherit (home) system;
-        config.allowUnfree = true;
-      };
-      config.instantiate = inputs.home-manager.lib.homeManagerConfiguration;
-    };
-
   # --- 機械 ----------------------------------------------------------------
   den.hosts.${system} = {
     example-host-den = {
       hostName = "example-host";
-      users.${username} = { };
     };
     # Hyprland の項目を選んでいない機械 (約束の検査の試験用。home が頼る hyprland が無い機械に向けたときの挙動を見る)
     example-host-den-bare = {
       hostName = "example-host-bare";
-      users.${username} = { };
     };
   };
 
