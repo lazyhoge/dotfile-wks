@@ -48,7 +48,7 @@ nix run .#new-profile -- <名前>                                   # den/profil
 4. 機械・ユーザの aspect の `includes` に並べる (例は `den/example.nix`)
 5. 検査: `nix flake check` (形 `den-shape`・届き方 `den-reach`・検査の試験 `den-selftest`・届き方の一覧 `den-reach-up-to-date`)。
    使う側の見本は `bash tests/den-consumer/check.sh`
-6. 届き方の一覧が古いと言われたら `nix run .#gen-den-reach` で作り直し、差分 (`docs/den-reach.md`) を読む。意図しない機能の増減が無いかを見る
+6. 届き方の一覧 (土台だけの機械・home との差。版は載せない) が古いと言われたら `nix run .#gen-den-reach` で作り直し、差分 (`docs/den-reach.md`) を読む。意図しない機能の増減が無いかを見る
 
 使う側 (別の flake) は `inputs.strata.lib.denTools { … }` で同じ検査とひな形を自分の `den/` に持てる。使い方は `den-tools/default.nix` の冒頭と `tests/den-consumer/*/modules/checks.nix`。
 ひな形は `nix run strata#new-feature -- <名前> --home --ns <自分の namespace> --root <den/ のある所>` でも作れる。
@@ -68,7 +68,7 @@ tag v0.20.0 の clone (`git clone --branch v0.20.0 https://github.com/denful/den
 | 落とし穴 | 出どころ・検査 |
 |---|---|
 | 機械の aspect (とその includes) に書いた `homeManager` の分は、警告なしに捨てられる | where-config-lands.mdx の「The rule」。検査: den-reach |
-| 機械の flake に `den.migrations.user-host-content.acknowledged = true` を立てないと、ユーザの aspect の OS の分が移行用の既定で機械へ届き、機械の生成物が変わる (2027-01-01 まで) | where-config-lands.mdx の caution (#694)。手元で確かめた (2026-12-18)。検査なし。`den/example.nix` の通りに立てる |
+| 機械の flake に `den.migrations.user-host-content.acknowledged = true` を立てないと、ユーザの aspect の OS の分が移行用の既定で機械へ届き、機械の生成物が変わる (2027-01-01 まで) | where-config-lands.mdx の caution (#694)。手元で確かめた (2026-12-18)。検査: den-reach (`host-migration-ack`。機械を宣言する flake だけ。鍵が den に無いと `migration-key-missing` で落とす)。`den/example.nix` の通りに立てる |
 | 単独の home (`den.homes`) は、`user@host` で host が `den.hosts` にあると既定で `osConfig` を受け取る。今の形に揃えるには `instantiate` を差し替える | den のソース (`nix/lib/entities/home.nix`) と手元で確かめた (2026-12-18)。`den/example.nix` の `den.schema.home` |
 | `includes` の順で `home.packages` の並び (PATH の順) が変わり、drvPath が変わる。今の module は名前順に読む | 手元で確かめた (2026-12-18)。`tests/den-compat.nix` の説明 |
 | 同じ動的なキー (`a.${n}`) を 1 つの attrset に 2 回書くと、その値を読んだときに評価が落ちる | Nix の仕様 (nix 2.34.9 で確かめた。評価の遅延のため、使うまで落ちない) |

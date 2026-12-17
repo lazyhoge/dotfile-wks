@@ -150,8 +150,50 @@ let
   reachWrong = lib.filter (l: (reachGot.${l} or null) != reachExpect.${l}) (
     lib.attrNames reachExpect
   );
+  # flake 全体の検査 (migration の設定)。機械を宣言しない flake には求めない。鍵が無ければ落とす
+  flakeCases = {
+    "ok (機械あり・acknowledged = true)" = {
+      den = fxDen;
+      expect = [ ];
+    };
+    "acknowledged = false" = {
+      den = fxDenNoAck;
+      expect = [ "host-migration-ack" ];
+    };
+    "migrations の鍵が無い (den の版が変わった想定)" = {
+      den = {
+        hosts.x86_64-linux.h = { };
+      };
+      expect = [ "migration-key-missing" ];
+    };
+    "機械なし (home だけ。acknowledged = false でも求めない)" = {
+      den = {
+        hosts = { };
+        homes.x86_64-linux."u@h" = { };
+        migrations.user-host-content.acknowledged = false;
+      };
+      expect = [ ];
+    };
+  };
+  flakeWrong = lib.filter (
+    n:
+    sortedRules (reach.flakeProblems flakeCases.${n}.den)
+    != lib.sort lib.lessThan flakeCases.${n}.expect
+  ) (lib.attrNames flakeCases);
+  fxDenNoAck =
+    (lib.evalModules {
+      modules = [
+        inputs.den.flakeModule
+        ../tests/den-reach-fixture.nix
+        { den.migrations.user-host-content.acknowledged = lib.mkForce false; }
+      ];
+      specialArgs = { inherit inputs; };
+    }).config.den;
   reachMissing = lib.subtractLists (lib.attrNames reachExpect) (lib.attrNames reachGot);
-  reachCovered = lib.unique (lib.concatLists (lib.attrValues reachExpect));
+  reachCovered = lib.unique (
+    lib.concatLists (lib.attrValues reachExpect)
+    ++ lib.concatMap (c: c.expect) (lib.attrValues flakeCases)
+  );
   reachUncovered = lib.subtractLists reachCovered (lib.attrNames reach.rules);
 
   problems =
@@ -169,6 +211,7 @@ let
         lib.concatStringsSep ", " (reachGot.${l} or [ "(entity が無い)" ])
       }]"
     ) reachWrong
+    ++ map (n: "届き方の検査 (flake 全体) ${n}: 想定と違う") flakeWrong
     ++ lib.optional (
       reachMissing != [ ]
     ) "届き方の検査: 表に無い entity: ${lib.concatStringsSep ", " reachMissing}"

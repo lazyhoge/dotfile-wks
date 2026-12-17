@@ -23,6 +23,8 @@ let
     empty-aspect = "選んだ aspect が、何も持たず includes も空 (何も届かない)";
     host-own-home = "機械自身の aspect に homeManager の分がある (機械の scope では捨てられる)";
     user-own-os = "ユーザ・home 自身の aspect に OS の分がある (機械へは届かない。den.migrations.user-host-content.acknowledged を立てていないと移行用の既定で届く)";
+    host-migration-ack = "機械を宣言しているのに den.migrations.user-host-content.acknowledged が true でない (ユーザの aspect の OS の分が移行用の既定で機械へ届き、機械の生成物が変わる)";
+    migration-key-missing = "den.migrations.user-host-content.acknowledged の鍵が den に無い (den の版が上がって消えた・名前が変わった可能性。この検査と AGENTS.md の落とし穴を見直す。黙って通さないため落とす)";
   };
 
   hasAny = ks: a: lib.any (k: a ? ${k}) ks;
@@ -120,6 +122,23 @@ let
       opaque = lib.foldl' (n: a: n + opaqueIn a) 0 (lib.concatMap (descend 0) roots);
     };
 
+  # flake 全体の問題。機械を 1 つも宣言しない flake (home だけ) には求めない。
+  # 鍵が無いとき (den の版が変わった) は黙って通さず、migration-key-missing で落とす。
+  flakeProblems =
+    den:
+    let
+      hasHosts = lib.any (sys: den.hosts.${sys} != { }) (lib.attrNames (den.hosts or { }));
+      ack = (den.migrations or { }).user-host-content.acknowledged or null;
+    in
+    lib.optional (hasHosts && ack == null) {
+      rule = "migration-key-missing";
+      msg = rules.migration-key-missing;
+    }
+    ++ lib.optional (hasHosts && ack == false) {
+      rule = "host-migration-ack";
+      msg = rules.host-migration-ack;
+    };
+
   kindsOf =
     attrs:
     lib.concatMap (sys: lib.mapAttrsToList (n: e: { inherit sys n e; }) attrs.${sys}) (
@@ -127,7 +146,7 @@ let
     );
 in
 {
-  inherit rules;
+  inherit rules flakeProblems;
 
   # den の評価 (config.den) から、全部の機械・home・ユーザを解析する。
   #   戻り値: [ { label, kind ("host"|"user"|"home"), name, violations, rows, opaque } ]
@@ -202,6 +221,10 @@ in
       nixos,
       homes,
       namespaces,
+      basePackages ? {
+        nixos = [ ];
+        home = [ ];
+      },
     }:
     let
       isFeature = v: builtins.isAttrs v && v ? enable && builtins.isBool v.enable;
@@ -241,6 +264,8 @@ in
               c.environment.systemPackages
             else
               c.home.packages;
+          base = if e.kind == "host" then basePackages.nixos else basePackages.home;
+          added = lib.subtractLists base (namesOf pkgs);
         in
         ''
           ### ${e.label}
@@ -257,9 +282,9 @@ in
               ${bullets (enabledOf c)}
               実際に入ったパッケージ (${
                 if e.kind == "host" then "`environment.systemPackages`" else "`home.packages`"
-              }。名前だけで、版は載せない):
+              }。土台だけの機械・home との差。名前だけで、版は載せない):
 
-              ${bullets (namesOf pkgs)}''
+              ${bullets added}''
           }'';
     in
     ''

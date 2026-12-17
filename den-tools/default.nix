@@ -41,6 +41,10 @@ in
   nixos ? { },
   homes ? { },
   reachDoc ? null,
+  basePackages ? {
+    nixos = [ ];
+    home = [ ];
+  }, # 土台だけの機械・home のパッケージ名 (一覧からこの分を除く。無ければ全部載せる)
   rootDir ? "den",
   docPath ? "docs/den-reach.md",
   namespaces ? null,
@@ -58,7 +62,9 @@ let
     inherit den;
     namespaces = nss;
   };
-  reachViolations = lib.concatMap (e: map (v: v // { where = e.label; }) e.violations) entities;
+  reachViolations =
+    map (v: v // { where = "flake 全体"; }) (reach.flakeProblems den)
+    ++ lib.concatMap (e: map (v: v // { where = e.label; }) e.violations) entities;
   docFile = pkgs.writeText "den-reach.md" (
     reach.docText {
       inherit
@@ -68,6 +74,7 @@ let
         homes
         ;
       namespaces = nss;
+      inherit basePackages;
     }
   );
 
