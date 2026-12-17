@@ -666,7 +666,7 @@
                   }
                 ];
               };
-              mkHome =
+              mkCoreHome =
                 hostOs:
                 inputs.home-manager.lib.homeManagerConfiguration {
                   pkgs = import inputs.nixpkgs { inherit system; };
@@ -682,8 +682,8 @@
                     }
                   ];
                 };
-              home = mkHome "nixos";
-              homeGeneric = mkHome "genericLinux";
+              home = mkCoreHome "nixos";
+              homeGeneric = mkCoreHome "genericLinux";
               # 決めた一覧 (名前の順)。足すときは、仕組みに置くべきものか (中身ではないか) を確かめてから足す
               expectedNixos = [
                 "host"

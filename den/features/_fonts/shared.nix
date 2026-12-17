@@ -1,5 +1,5 @@
-# フォントの一覧と既定のフォントの正本 (NixOS の strata.fonts と home-manager の homeModules.fonts が読む)。
 # フォントの一覧と既定のフォントの正本 (機能 fonts の OS の分と home の分が読む)。
+# pkgs を受け取り、{ packages; defaultFonts; } を返す。
 pkgs: {
   packages = with pkgs; [
     noto-fonts-color-emoji
