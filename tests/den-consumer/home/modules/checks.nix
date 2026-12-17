@@ -9,6 +9,7 @@ let
     namespace = "mine";
     root = ./.;
     rootDir = "modules";
+    basePackages = inputs.strata.lib.denBasePackages; # 一覧から土台の分を除く
     homes = config.flake.homeConfigurations;
     reachDoc = ../docs/den-reach.md;
   };

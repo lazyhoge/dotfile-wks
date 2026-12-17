@@ -9,6 +9,7 @@ let
     namespace = "mine";
     root = ./.; # この modules/ の下の features/・profiles/ を見る
     rootDir = "modules"; # ひな形を作る場所 (実行時の、repo の根からの相対 path)
+    basePackages = inputs.strata.lib.denBasePackages; # 一覧から土台の分を除く
   };
 in
 {

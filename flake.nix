@@ -346,6 +346,20 @@
       };
       providedFile = pkgs.writeText "provided.md" providedText;
 
+      # 土台だけの機械・home のパッケージ名 (docs/provided.md と同じ流儀。届き方の一覧からこの分を除く)。使う側にも出す (lib.denBasePackages)
+      denBasePackages =
+        let
+          names =
+            ps:
+            homeLib.unique (
+              homeLib.sort homeLib.lessThan (map homeLib.getName (homeLib.filter homeLib.isDerivation ps))
+            );
+        in
+        {
+          nixos = names (mkHostWith [ ] { }).nixosConfigurations.alice-box.config.environment.systemPackages;
+          home = names (mkFeatureHome { strata.hostOs = homeLib.mkForce "nixos"; }).config.home.packages;
+        };
+
       # den の作法の道具 (形の検査・届き方の検査・ひな形。den-tools/)。strata 自身も、使う側と同じものを使う
       denTools = import ./den-tools inputs {
         inherit pkgs;
@@ -356,6 +370,7 @@
         nixos = inputs.self.nixosConfigurations;
         homes = inputs.self.homeConfigurations;
         reachDoc = ./docs/den-reach.md;
+        basePackages = denBasePackages;
       };
       failedNames = expect: homeLib.attrNames (homeLib.filterAttrs (_: ok: !ok) expect);
       profileChecks =
@@ -392,6 +407,7 @@
         mkSessionEntry = import ./core/session-entry.nix;
         # den の作法を守らせる道具 (形の検査・届き方の検査・ひな形)。使う側も自分の den/ に使える (den-tools/default.nix)
         denTools = import ./den-tools inputs;
+        inherit denBasePackages;
       };
 
       templates = {

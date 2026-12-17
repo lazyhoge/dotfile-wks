@@ -40,7 +40,7 @@
 - `strata.ssh`
 - `strata.wezterm`
 
-実際に入ったパッケージ (`home.packages`。名前だけで、版は載せない):
+実際に入ったパッケージ (`home.packages`。土台だけの機械・home との差。名前だけで、版は載せない):
 
 - `adwaita-qt`
 - `awww`
@@ -52,8 +52,6 @@
 - `drawio`
 - `dummy-fc-dir1`
 - `dummy-fc-dir2`
-- `dummy-xdg-mime-dirs1`
-- `dummy-xdg-mime-dirs2`
 - `eza`
 - `fcitx5-with-addons`
 - `fd`
@@ -65,8 +63,6 @@
 - `grimblast`
 - `gtk2-immodule.cache`
 - `gtk3-immodule.cache`
-- `hm-session-vars.sh`
-- `home-configuration-reference-manpage`
 - `home-manager`
 - `hyprland`
 - `hyprpicker`
@@ -74,7 +70,6 @@
 - `jq`
 - `kitty`
 - `mako`
-- `man-db`
 - `neovim`
 - `network-manager-applet`
 - `nix-zsh-completions`
@@ -90,7 +85,6 @@
 - `remmina`
 - `ripgrep`
 - `rofi`
-- `shared-mime-info`
 - `starship`
 - `strata-hyprland-session`
 - `udev-gothic-nf`
@@ -142,7 +136,7 @@
 - `strata.ssh`
 - `strata.wezterm`
 
-実際に入ったパッケージ (`home.packages`。名前だけで、版は載せない):
+実際に入ったパッケージ (`home.packages`。土台だけの機械・home との差。名前だけで、版は載せない):
 
 - `adwaita-qt`
 - `awww`
@@ -154,8 +148,6 @@
 - `drawio`
 - `dummy-fc-dir1`
 - `dummy-fc-dir2`
-- `dummy-xdg-mime-dirs1`
-- `dummy-xdg-mime-dirs2`
 - `eza`
 - `fcitx5-with-addons`
 - `fd`
@@ -167,8 +159,6 @@
 - `grimblast`
 - `gtk2-immodule.cache`
 - `gtk3-immodule.cache`
-- `hm-session-vars.sh`
-- `home-configuration-reference-manpage`
 - `home-manager`
 - `hyprland`
 - `hyprpicker`
@@ -176,7 +166,6 @@
 - `jq`
 - `kitty`
 - `mako`
-- `man-db`
 - `neovim`
 - `network-manager-applet`
 - `nix-zsh-completions`
@@ -192,7 +181,6 @@
 - `remmina`
 - `ripgrep`
 - `rofi`
-- `shared-mime-info`
 - `starship`
 - `strata-hyprland-session`
 - `udev-gothic-nf`
@@ -243,7 +231,7 @@
 - `strata.ssh`
 - `strata.wezterm`
 
-実際に入ったパッケージ (`home.packages`。名前だけで、版は載せない):
+実際に入ったパッケージ (`home.packages`。土台だけの機械・home との差。名前だけで、版は載せない):
 
 - `adwaita-qt`
 - `awww`
@@ -255,8 +243,6 @@
 - `drawio`
 - `dummy-fc-dir1`
 - `dummy-fc-dir2`
-- `dummy-xdg-mime-dirs1`
-- `dummy-xdg-mime-dirs2`
 - `eza`
 - `fcitx5-with-addons`
 - `fd`
@@ -268,8 +254,6 @@
 - `grimblast`
 - `gtk2-immodule.cache`
 - `gtk3-immodule.cache`
-- `hm-session-vars.sh`
-- `home-configuration-reference-manpage`
 - `home-manager`
 - `hyprland`
 - `hyprpicker`
@@ -277,7 +261,6 @@
 - `jq`
 - `kitty`
 - `mako`
-- `man-db`
 - `neovim`
 - `network-manager-applet`
 - `nix-zsh-completions`
@@ -294,7 +277,6 @@
 - `remmina`
 - `ripgrep`
 - `rofi`
-- `shared-mime-info`
 - `starship`
 - `strata-hyprland-session`
 - `strata-setup-host`
