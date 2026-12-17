@@ -796,6 +796,28 @@
               throw "strata.hyprland.enable = false なのに入っているパッケージ: ${homeLib.concatStringsSep ", " leaked}"
           );
 
+        # home が置く wezterm の設定を Lua で実行し、エラーにならず表 (config) を返すことを確かめる
+        # (extraConfig だけで config.font に書くと、config が未定義で起動のたびに落ちた。2026-12-17 の実機)。
+        # wezterm 本体はサンドボックスでエラーを出さないので使わず、`require 'wezterm'` を空の代役にする
+        # (代役の関数はどれも表を返す。設定の値そのものではなく、Lua として成り立つかを見る)。
+        wezterm-config =
+          let
+            lua =
+              inputs.self.homeConfigurations.nixos.config.xdg.configFile."wezterm/wezterm.lua".source;
+            stub = pkgs.writeText "wezterm-stub.lua" ''
+              local any
+              any = setmetatable({}, { __index = function() return any end, __call = function() return any end })
+              package.preload.wezterm = function() return any end
+              local ok, res = pcall(dofile, ${builtins.toJSON "${lua}"})
+              if not ok then io.stderr:write("wezterm の設定が Lua のエラーになる: ", tostring(res), "\n"); os.exit(1) end
+              if type(res) ~= "table" then io.stderr:write("wezterm の設定が表を返さない\n"); os.exit(1) end
+            '';
+          in
+          pkgs.runCommand "wezterm-config" { nativeBuildInputs = [ pkgs.lua5_4 ]; } ''
+            lua ${stub}
+            cp ${lua} $out
+          '';
+
         # repo の中身を走査して、秘密情報らしい文字列が無いことを確かめる。
         gitleaks = pkgs.runCommand "gitleaks" { nativeBuildInputs = [ pkgs.gitleaks ]; } ''
           export HOME=$TMPDIR
