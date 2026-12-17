@@ -24,7 +24,7 @@ let
       set -u
 
       # SSH_AUTH_SOCK が空、または配布元 (Ubuntu) が入れる gpg-agent の受付なら、gcr の受付に付け替える。
-      # (ssh の機能 (features/ssh) のシェルの付け替えも同じ規則)
+      # (ssh の機能 (den/features/ssh.nix) のシェルの付け替えも同じ規則)
       runtime="''${XDG_RUNTIME_DIR:-}"
       if [ -n "$runtime" ] && [ -S "$runtime/gcr/ssh" ]; then
         if [ -z "''${SSH_AUTH_SOCK:-}" ] || [ "$SSH_AUTH_SOCK" = "$runtime/gnupg/S.gpg-agent.ssh" ]; then

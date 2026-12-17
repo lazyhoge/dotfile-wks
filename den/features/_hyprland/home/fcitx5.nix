@@ -35,7 +35,7 @@ let
       # 宣言の側が無い・空なら、照合できないまま成功にせず知らせる
       # (NixOS 側の宣言が外れても、~/.config 側だけで fcitx5 は動き続けるので気づけない)。
       if [ -z "$(find -L "$declared" -type f -print -quit 2>/dev/null)" ]; then
-        echo "fcitx5 の宣言が見つからない: $declared が無いか空 (strata.fcitx5 (NixOS) か strata.fcitx5 (home-manager) のどちらかが効いているか確かめる)" >&2
+        echo "fcitx5 の宣言が見つからない: $declared が無いか空 (fcitx5 の OS の分か home の分のどちらかが効いているか確かめる)" >&2
         exit 1
       fi
 
@@ -65,7 +65,7 @@ let
       done < <(find -L "$declared" -type f -printf '%P\n' | LC_ALL=C sort)
 
       if [ "$drift" -ne 0 ]; then
-        echo "宣言を直す: features/fcitx5/shared.nix / 宣言に戻す: ずれたファイルを消して再ログイン" >&2
+        echo "宣言を直す: den/features/_fcitx5/shared.nix / 宣言に戻す: ずれたファイルを消して再ログイン" >&2
         exit 1
       fi
     '';

@@ -82,7 +82,7 @@
         # exec-once なら再起動は再ログインのときだけで、そのときはウィンドウも作り直される。
         # NixOS が置く XDG autostart (org.fcitx.Fcitx5.desktop) は
         # xdg-desktop-autostart.target を起こしていないので効いていない。
-        # 設定の正本は features/fcitx5/shared.nix (置き場は NixOS 側か home-manager 側か、strata.fcitx5 を見る)。
+        # 設定の正本は den/features/_fcitx5/shared.nix (置き場は NixOS 側か home-manager 側か、strata.fcitx5 を見る)。
         exec-once = ${config.strata.fcitx5.command}
         # swww は 26.05 で awww に改名され、バイナリ名も変わっている。
         # パッケージ名のほうは alias が残っているので、ここを直し忘れると

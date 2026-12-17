@@ -12,11 +12,11 @@ let
   check = pkgs.writeShellScript "strata-host-os-check" ''
     marker="''${STRATA_NIXOS_MARKER:-/etc/NIXOS}"
     if [ "${cfg}" = genericLinux ] && [ -e "$marker" ]; then
-      echo "strata.hostOs = \"genericLinux\" なのに、この機械は NixOS ($marker がある)。homeConfigurations.nixos を選ぶ (nix run .#switch なら自動で選ばれる)" >&2
+      echo "strata.hostOs = \"genericLinux\" なのに、この機械は NixOS ($marker がある)。home の aspect (<ユーザ>@<ホスト名>) の strata.hostOs を \"nixos\" にして当て直す" >&2
       exit 1
     fi
     if [ "${cfg}" = nixos ] && [ ! -e "$marker" ]; then
-      echo "strata.hostOs = \"nixos\" なのに、この機械は NixOS ではない ($marker が無い)。homeConfigurations.genericLinux を選ぶ (nix run .#switch なら自動で選ばれる)" >&2
+      echo "strata.hostOs = \"nixos\" なのに、この機械は NixOS ではない ($marker が無い)。home の aspect (<ユーザ>@<ホスト名>) の strata.hostOs を \"genericLinux\" にして当て直す" >&2
       exit 1
     fi
   '';
@@ -31,7 +31,7 @@ let
     release = lib.trivial.release;
     fix =
       if cfg == "nixos" then
-        "機械の flake で strata.$f.enable = true にして NixOS を当てる (共有の機械なら管理者に頼む)"
+        "機械の aspect の includes に strata.$f を並べて NixOS を当てる (共有の機械なら管理者に頼む)"
       else
         "sudo strata-setup-host を打つ (sudo が見つけないときは sudo ${lib.getExe config.strata.setupHost})";
   };

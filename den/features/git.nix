@@ -39,7 +39,7 @@ in
         assertions = [
           {
             assertion = !(unset name) && !(unset email);
-            message = "programs.git.settings.user の name と email が空か CHANGE-ME のまま。自分の値を modules に書く: { programs.git.settings.user = { name = …; email = …; }; }";
+            message = "programs.git.settings.user の name と email が空か CHANGE-ME のまま。自分の値をユーザの aspect の homeManager に書く: programs.git.settings.user = { name = …; email = …; };";
           }
         ];
 

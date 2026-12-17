@@ -9,7 +9,7 @@ in
     default = { };
     description = ''
       この機械にアカウントを作るユーザ。名前ごとに通常のユーザを作り、admin なら wheel に入れる。
-      lib.mkHost の `users` がここに入る。
+      機械の aspect の nixos に `strata.users.<名前>.admin = true;` のように書く。
     '';
     example = {
       alice.admin = true;
