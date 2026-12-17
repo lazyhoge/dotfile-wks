@@ -53,4 +53,47 @@ greet="$(nix eval --raw "${ov[@]}" "$home#homeConfigurations.\"example-user@exam
 none="$(nix eval --raw "${ov[@]}" "$home#homeConfigurations.\"example-user@example-host-den\".config.home.sessionVariables.EXAMPLE_GREETING" 2>/dev/null || true)"
 [ -z "$none" ] && echo "同じ: 私的な機能を足していない home には載らない" || { echo "違う: 足していない home に載った ($none)"; fail=1; }
 
+# --- 作法の道具 (形の検査・届き方の検査・ひな形) を、使う側の namespace mine で使う ---
+sys=x86_64-linux
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+build_ok() { # 説明 flake-ref...
+  local desc="$1"
+  shift
+  if nix build --no-link "${ov[@]}" "$@" >/dev/null 2>"$tmp/build.err"; then
+    echo "同じ: $desc が通る"
+  else
+    echo "違う: $desc が落ちた"
+    sed 's/^/  /' "$tmp/build.err"
+    fail=1
+  fi
+}
+build_ok "機械の flake の形の検査・届き方の検査" "$host#checks.$sys.den-shape" "$host#checks.$sys.den-reach"
+build_ok "home の flake の形の検査・届き方の検査・届き方の一覧 (docs/den-reach.md) が最新" \
+  "$home#checks.$sys.den-shape" "$home#checks.$sys.den-reach" "$home#checks.$sys.den-reach-up-to-date"
+
+# ひな形: 一時の写しの上で new-feature を打ち、できたファイルが検査を通る (使う側の namespace mine。置き場は modules/)
+cp -r "$root/tests/den-consumer/home" "$tmp/home"
+(cd "$tmp/home" && nix run "${ov[@]}" "path:$tmp/home#new-feature" -- zz-sample --home >/dev/null 2>&1) || true
+if [ -f "$tmp/home/modules/features/zz-sample.nix" ]; then
+  echo "同じ: new-feature が modules/features/zz-sample.nix を作った"
+else
+  echo "違う: new-feature がファイルを作らなかった"
+  fail=1
+fi
+build_ok "ひな形で作った機能が形の検査・届き方の検査を通る" "path:$tmp/home#checks.$sys.den-shape" "path:$tmp/home#checks.$sys.den-reach"
+
+# 決まりを外した機能を足すと、使う側でも形の検査が落ちる (specialArgs)
+printf '{ mine.zz-bad.homeManager = { specialArgs = { }; }; }\n' >"$tmp/home/modules/features/zz-bad.nix"
+if nix build --no-link "${ov[@]}" "path:$tmp/home#checks.$sys.den-shape" >/dev/null 2>"$tmp/build.err"; then
+  echo "違う: 決まりを外した機能 (specialArgs) を足しても形の検査が通った"
+  fail=1
+elif grep -q "\[specialArgs\]" "$tmp/build.err"; then
+  echo "同じ: 決まりを外した機能 (specialArgs) は、使う側でも形の検査が落とす"
+else
+  echo "違う: 形の検査が落ちたが、理由が違う"
+  sed 's/^/  /' "$tmp/build.err"
+  fail=1
+fi
+
 exit "$fail"
