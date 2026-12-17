@@ -189,33 +189,50 @@ pkgs.testers.runNixOSTest {
       with subtest("GNOME: 日本語を 1 語打って確定できる"):
           # 初回のツアーの窓と概観 (Overview) が入力を奪うので閉じる
           gnome.succeed(as_bob("gsettings set org.gnome.shell welcome-dialog-last-shown-version 999"))
-          gnome.send_key("esc")
-          gnome.sleep(1)
-          gnome.send_key("esc")
-          gnome.sleep(1)
+          # セッションの立ち上がりを待つ。立ち上がりの途中で打つと、打鍵が入力欄に届かない
+          # (GitHub の runner で、ログインから 45 秒の時点で打って空になった)
+          gnome.wait_until_succeeds(as_bob("systemctl --user is-active gnome-session.target"), timeout=300)
+          gnome.sleep(10)
           out = brt + "/strata-ime-test.txt"
-          gnome.succeed(as_bob("sh -c ': > " + out + "'"))
-          gnome.succeed(as_bob("sh -c 'zenity --entry --text=ime > " + out + " 2>/dev/null &'"))
-          gnome.wait_until_succeeds("pgrep -u " + bob + " -f [z]enity", timeout=60)
-          gnome.sleep(3)
-          gnome.screenshot("gnome-before")
-          # mozc-jp は直接入力で始まる。mozc の「あ」(ひらがな) の入口 mozc-on に切り替えて、日本語を打てる状態にする
-          # (半角/全角キーは、この VM の配列では qemu の打鍵から届かなかった。ibus engine は動いても終了コード 1 を返すので、成否は下の入力結果で見る)
-          gnome.execute(as_bob(ibus + " engine mozc-on"))
-          gnome.sleep(2)
-          gnome.sleep(1)
-          gnome.send_chars("nihongo")
-          gnome.sleep(1)
-          gnome.send_key("spc")
-          gnome.sleep(1)
-          gnome.screenshot("gnome-converting")
-          gnome.send_key("ret")
-          gnome.sleep(1)
-          gnome.send_key("ret")
-          gnome.sleep(2)
-          got = gnome.succeed("cat " + out).strip()
-          print("入った文字:", got)
-          gnome.screenshot("gnome-after")
+
+          def type_nihongo(n):
+              gnome.send_key("esc")
+              gnome.sleep(1)
+              gnome.send_key("esc")
+              gnome.sleep(1)
+              gnome.succeed(as_bob("sh -c ': > " + out + "'"))
+              gnome.succeed(as_bob("sh -c 'zenity --entry --text=ime > " + out + " 2>/dev/null &'"))
+              gnome.wait_until_succeeds("pgrep -u " + bob + " -f [z]enity", timeout=60)
+              gnome.sleep(3)
+              gnome.screenshot("gnome-before-" + str(n))
+              # mozc-jp は直接入力で始まる。mozc の「あ」(ひらがな) の入口 mozc-on に切り替えて、日本語を打てる状態にする
+              # (半角/全角キーは、この VM の配列では qemu の打鍵から届かなかった。ibus engine は動いても終了コード 1 を返すので、成否は下の入力結果で見る)
+              gnome.execute(as_bob(ibus + " engine mozc-on"))
+              gnome.sleep(3)
+              gnome.send_chars("nihongo")
+              gnome.sleep(1)
+              gnome.send_key("spc")
+              gnome.sleep(1)
+              gnome.screenshot("gnome-converting-" + str(n))
+              gnome.send_key("ret")
+              gnome.sleep(1)
+              gnome.send_key("ret")
+              gnome.sleep(2)
+              got = gnome.succeed("cat " + out).strip()
+              print("入った文字 (" + str(n) + " 回目):", got)
+              gnome.screenshot("gnome-after-" + str(n))
+              # 入力欄が残っていれば閉じる (次の回が新しい入力欄から始まるように)
+              gnome.execute("pkill -u " + bob + " -f [z]enity")
+              return got
+
+          # 打つ操作は 3 回まで試す (窓が前面に来る前に打ってしまう、試験の間合いの揺れを吸う)。
+          # 判定 (入った文字が「日本語」) は緩めない
+          got = ""
+          for n in range(1, 4):
+              got = type_nihongo(n)
+              if got == "日本語":
+                  break
+              gnome.sleep(5)
           assert got == "日本語", "日本語が打てていない: " + got
     '';
 }
