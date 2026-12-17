@@ -1,5 +1,5 @@
 # この機械: 名前・hardware・ユーザ・選ぶ機能。strata の例 (den/example.nix) の example-host-den と同じ組み合わせ。
-# OS の分は機械の aspect が選ぶ。機械の側のユーザは、アカウントを作るだけ (home はユーザの flake が別に当てる)。
+# OS の分は機械の aspect が選ぶ。アカウントは機械の aspect の strata.users が作る (home はユーザの flake が別に当てる)。
 {
   den,
   strata,
@@ -11,12 +11,8 @@ let
   username = "example-user";
 in
 {
-  # ユーザの aspect の OS の分は機械へ届けない (OS の分は機械の aspect が選ぶ)
-  den.migrations.user-host-content.acknowledged = true;
-
   den.hosts.${system}.example-host-den = {
     hostName = "example-host";
-    users.${username} = { };
   };
 
   den.aspects.example-host-den = {

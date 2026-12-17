@@ -1,8 +1,6 @@
-# strata の namespace を取り込む (strata の機能・組)。使う側だけの私的な機能は、別の namespace mine に置く (features/)。
+# 使う側だけの私的な機能の namespace mine を作る (features/)。
+# strata の namespace は、flake.nix の inputs.strata.denModules.default が取り込む (module の引数 strata で読める)。
 { inputs, ... }:
 {
-  imports = [
-    (inputs.den.namespace "strata" [ inputs.strata ])
-    (inputs.den.namespace "mine" false)
-  ];
+  imports = [ (inputs.den.namespace "mine" false) ];
 }

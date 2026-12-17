@@ -27,19 +27,6 @@
 | `strata/ssh` | - | ○ |  |
 | `strata/wezterm` | - | ○ |  |
 
-実際に入った機能 (`<namespace>.<名前>.enable` が true):
-
-- `strata.browser`
-- `strata.desktopApps`
-- `strata.devtools`
-- `strata.fcitx5`
-- `strata.fonts`
-- `strata.git`
-- `strata.hyprland`
-- `strata.shell`
-- `strata.ssh`
-- `strata.wezterm`
-
 実際に入ったパッケージ (`home.packages`。土台だけの機械・home との差。名前だけで、版は載せない):
 
 - `adwaita-qt`
@@ -123,19 +110,6 @@
 | `strata/ssh` | - | ○ |  |
 | `strata/wezterm` | - | ○ |  |
 
-実際に入った機能 (`<namespace>.<名前>.enable` が true):
-
-- `strata.browser`
-- `strata.desktopApps`
-- `strata.devtools`
-- `strata.fcitx5`
-- `strata.fonts`
-- `strata.git`
-- `strata.hyprland`
-- `strata.shell`
-- `strata.ssh`
-- `strata.wezterm`
-
 実際に入ったパッケージ (`home.packages`。土台だけの機械・home との差。名前だけで、版は載せない):
 
 - `adwaita-qt`
@@ -217,19 +191,6 @@
 | `strata/shell` | - | ○ |  |
 | `strata/ssh` | - | ○ |  |
 | `strata/wezterm` | - | ○ |  |
-
-実際に入った機能 (`<namespace>.<名前>.enable` が true):
-
-- `strata.browser`
-- `strata.desktopApps`
-- `strata.devtools`
-- `strata.fcitx5`
-- `strata.fonts`
-- `strata.git`
-- `strata.hyprland`
-- `strata.shell`
-- `strata.ssh`
-- `strata.wezterm`
 
 実際に入ったパッケージ (`home.packages`。土台だけの機械・home との差。名前だけで、版は載せない):
 

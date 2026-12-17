@@ -4,7 +4,6 @@
   den,
   strata,
   mine,
-  inputs,
   ...
 }:
 let
@@ -12,19 +11,6 @@ let
   username = "example-user";
 in
 {
-  den.migrations.user-host-content.acknowledged = true;
-
-  # 単独の home は osConfig を渡さない
-  den.schema.home =
-    { home, ... }:
-    {
-      config.pkgs = import inputs.nixpkgs {
-        inherit (home) system;
-        config.allowUnfree = true;
-      };
-      config.instantiate = inputs.home-manager.lib.homeManagerConfiguration;
-    };
-
   den.homes.${system} = {
     # NixOS の上 (strata の機械 example-host-den に向ける) と、NixOS 以外。違いは strata.hostOs だけ
     "${username}@example-host-den" = { };

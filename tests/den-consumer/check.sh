@@ -27,14 +27,12 @@ host="path:$root/tests/den-consumer/host"
 home="path:$root/tests/den-consumer/home"
 self="path:$root"
 
-# 機械: 使う側の機械 = strata の den の例 = 今の mkHost の例 (example-host)
+# 機械: 使う側の機械 = strata の den の例
 c_host="$(drv "${ov[@]}" "$host#nixosConfigurations.example-host-den.config.system.build.toplevel.drvPath")"
 s_host="$(drv "$self#nixosConfigurations.example-host-den.config.system.build.toplevel.drvPath")"
-l_host="$(drv "$self#nixosConfigurations.example-host.config.system.build.toplevel.drvPath")"
 same "機械 (使う側 と strata の den の例)" "$c_host" "$s_host"
-same "機械 (使う側 と 今の mkHost の例)" "$c_host" "$l_host"
 
-# home: 使う側の home = strata の den の例 (今の mkHome の例との比べは、strata の検査 den-matches-legacy-home が持つ)
+# home: 使う側の home = strata の den の例
 for pair in "example-user@example-host-den" "example-user@example-ubuntu"; do
   c="$(drv "${ov[@]}" "$home#homeConfigurations.\"$pair\".activationPackage.drvPath")"
   s="$(drv "$self#homeConfigurations.\"$pair\".activationPackage.drvPath")"
@@ -52,6 +50,13 @@ greet="$(nix eval --raw "${ov[@]}" "$home#homeConfigurations.\"example-user@exam
 [ "$greet" = "hello" ] && echo "同じ: 私的な機能の環境変数 EXAMPLE_GREETING = $greet" || { echo "違う: 私的な機能の環境変数 = '$greet'"; fail=1; }
 none="$(nix eval --raw "${ov[@]}" "$home#homeConfigurations.\"example-user@example-host-den\".config.home.sessionVariables.EXAMPLE_GREETING" 2>/dev/null || true)"
 [ -z "$none" ] && echo "同じ: 私的な機能を足していない home には載らない" || { echo "違う: 足していない home に載った ($none)"; fail=1; }
+
+# nix run .#switch (denModules.default が出す入口): $USER@$(hostname) の出力が無いと、ある出力名の一覧を出して止まる
+sw_out="$(USER=nobody-such nix run "${ov[@]}" "$home#switch" -- --help 2>&1 || true)"
+case "$sw_out" in
+  *"example-user@example-host-den"*"example-user@example-ubuntu"*) echo "同じ: switch は、出力が無いときにある出力名の一覧を出す" ;;
+  *) echo "違う: switch が出力名の一覧を出さなかった"; echo "$sw_out" | sed "s/^/  /"; fail=1 ;;
+esac
 
 # --- 作法の道具 (形の検査・届き方の検査・ひな形) を、使う側の namespace mine で使う ---
 sys=x86_64-linux

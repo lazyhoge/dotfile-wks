@@ -17,6 +17,8 @@
     (inputs.nixpkgs.lib.evalModules {
       modules = [
         inputs.den.flakeModule
+        # namespace strata の取り込み・単独の home の既定・nix run .#switch (strata が出す den の module)
+        inputs.strata.denModules.default
         # modules/ に置いたものは、一覧に足さなくても読まれる
         (inputs.import-tree ./modules)
       ];
