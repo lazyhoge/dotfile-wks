@@ -22,7 +22,7 @@ in
     # Hyprland の版はユーザの home が決め、NixOS の側の Hyprland と食い違うことが無い。
     # (nixpkgs の hyprland.desktop を写す形は、home と OS の版の一致を検査で守る必要があった)
     # ユーザの home が strata.hyprland を有効にしていないと、この項目を選んでもログインできない。
-    # その食い違いは、home の適用の時点と mkHost の評価の時点の検査 (strata.hostRequirements) が知らせる。
+    # その食い違いは、home の適用の時点の検査 (strata.hostRequirements) が知らせる。
     #
     # programs.hyprland.enable は使わない。それは hyprland 本体のほか portal
     # (xdg-desktop-portal-hyprland / -gtk) までシステム側に入れ、home-manager の portal と

@@ -2,8 +2,8 @@
 # nixpkgs・home-manager は strata の input をそのまま使う (lock を二重にしない)。
 # 更新は `nix flake update strata`。この flake は公開しない。
 #
-# 共有の機械なら、各ユーザは自分の flake (templates.home) を別に持つ。
-# 自分専用の機械なら、下の home を足すと、同じ lock で自分の home も一緒に組める。
+# この flake は /etc/nixos に置く (`sudo nixos-rebuild switch` が引数なしで拾う。hardware-configuration.nix は
+# nixos-generate-config が元からそこに置く)。ユーザの home は、各ユーザが templates.home でユーザの flake (~/.dotfile) を別に作る。
 {
   inputs = {
     strata.url = "github:lazyhoge/strata";
@@ -29,7 +29,7 @@
         # bob = { };
       };
 
-      # /etc/nixos/hardware-configuration.nix の写し
+      # /etc/nixos/hardware-configuration.nix (nixos-generate-config が置いたもの)
       hardware = ./hardware-configuration.nix;
 
       # 必須。この機械に NixOS を入れた時点の版 (/etc/nixos/configuration.nix の system.stateVersion)。
@@ -62,17 +62,5 @@
         #   { services.openssh.enable = true; }
         #   inputs.private.nixosModules.default
       ];
-
-      # 自分専用の機械なら、自分の home もここに足せる (同じ lock で homeConfigurations と switch も返る)。
-      # username は users に居ること。名前は mkHome と同じ (templates.home を見る)。
-      # home = {
-      #   username = "CHANGE-ME";
-      #   git = {
-      #     name = "CHANGE-ME";
-      #     email = "CHANGE-ME";
-      #   };
-      #   stateVersion = "26.05";
-      #   modules = [ ];
-      # };
     };
 }

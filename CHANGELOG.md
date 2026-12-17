@@ -14,10 +14,11 @@
 - 役割 (`profiles/workstation`) は、Secure Boot の shim・ESP の場所・ブートローダを持たなくなりました。機械の flake の `modules` に書きます (ひな形 `host` に例があります)
 - NixOS の側は Hyprland の本体を持たなくなりました。ログイン画面の項目 (`strata-hyprland`) は、利用者の home の現在の世代の Hyprland を起動します。home を当てていない利用者は、この項目から入れません
 - `homeModules.develop` は `devtools` (CLI) と `desktop-apps` (GUI) に分かれました
+- `lib.mkHost` は `home` を受け取らなくなりました (渡すと評価が止まる)。自分専用の NixOS 機 (場面 C) は無くなり、NixOS の機械は B (機械の flake を `/etc/nixos` に、ユーザの flake を `~/.dotfile` に) に揃いました。評価の時点の検査 (home が頼る機能が OS の側で無効・fcitx5 が両方で有効) は無くなり、前者は適用の時点の印の検査が残ります。更新は機械の flake とユーザの flake の2か所です
 
 ### 足したもの
 
-- 層の間の約束の検査: OS の側の印 (`/etc/strata/host.json`) と、適用の時点・評価の時点の検査
+- 層の間の約束の検査: OS の側の印 (`/etc/strata/host.json`) と、適用の時点の検査
 - NixOS 以外の OS の側の用意を1コマンドで置く `strata-setup-host` (GPU の初回設定・ログイン画面の項目・印)。Ubuntu でも Hyprland にログイン画面から入れます
 - home の機能がすべて `strata.<機能>.enable` で切れます
 - 画面つきの試験: `nix build .#test-nixos-session` (NixOS の VM)・`nix run .#test-ubuntu-vm` (Ubuntu の VM)・`nix run .#verify-session` (実機)

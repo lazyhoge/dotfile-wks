@@ -24,7 +24,7 @@
       system = "x86_64-linux";
       pkgs = inputs.nixpkgs.legacyPackages.${system};
 
-      # 機械ごとの flake と同じ入口 (lib.mkHost に home を渡す形) で、この repo の標準の機械を組む。
+      # 機械の flake (lib.mkHost) とユーザの flake (lib.mkHome) と同じ2つの入口で、この repo の標準の機械を組む。
       # 名前・git の値・hardware は評価の試験と見本のための仮の値。
       machine = inputs.self.lib.mkHost {
         self = inputs.self;
@@ -45,13 +45,14 @@
             boot.loader.efi.efiSysMountPoint = "/boot/efi";
           }
         ];
-        home = {
-          inherit username;
-          stateVersion = "26.05";
-          git = {
-            name = "Example User";
-            email = "user@example.invalid";
-          };
+      };
+      machineHome = inputs.self.lib.mkHome {
+        self = inputs.self;
+        inherit username system;
+        stateVersion = "26.05";
+        git = {
+          name = "Example User";
+          email = "user@example.invalid";
         };
       };
 
@@ -293,16 +294,16 @@
 
       # ------------------------------------------------------------------
       # 標準の機械 (profiles/workstation)。名前は先頭の username・hostname。
-      # nixosConfigurations.<hostname>・homeConfigurations.{nixos,genericLinux}・apps.switch は lib.mkHost (home 付き) が返す。
+      # nixosConfigurations.<hostname>・homeConfigurations.{nixos,genericLinux}・apps.switch は lib.mkHost (machine。home なし) と lib.mkHome (machineHome) が返す。
       # ------------------------------------------------------------------
       nixosConfigurations = machine.nixosConfigurations // {
         parts-only = partsOnlyNixos;
       };
-      homeConfigurations = machine.homeConfigurations // {
+      homeConfigurations = machineHome.homeConfigurations // {
         parts-only = partsOnlyHome;
       };
-      apps = machine.apps // {
-        ${system} = machine.apps.${system} // {
+      apps = machineHome.apps // {
+        ${system} = machineHome.apps.${system} // {
           # ログインした Hyprland のセッションを項目ごとに判定する (tests/session/verify.sh)。実機でも、ログインした後に
           # nix run github:lazyhoge/strata#verify-session で打てる。2つの VM の試験も、この入口を通す
           verify-session = {
@@ -420,7 +421,7 @@
           else
             throw "mkHome に渡した値が反映されていない";
 
-        # mkHost を home なしで呼べ、Secure Boot の shim が偽 (shim を使わない機械) で toplevel が評価できる。
+        # mkHost を呼べ、Secure Boot の shim が偽 (shim を使わない機械) で toplevel が評価できる。
         eval-mkhost-no-shim =
           let
             m = mkHostAlice { };
@@ -434,7 +435,7 @@
           if ok then
             evalCheck "eval-mkhost-no-shim" (drvOf c.system.build.toplevel)
           else
-            throw "mkHost (home なし) の値が合わない";
+            throw "mkHost の値が合わない";
 
         # mkHost に users を2人 (admin 1人) 渡し、admin だけが wheel に居る。wireshark が有効なら2人とも wireshark に居る。
         eval-mkhost-users =
@@ -460,97 +461,42 @@
           else
             throw "mkHost の users から作ったユーザのグループが合わない";
 
-        # mkHost の home.username が users に居ないと、評価が止まる (居れば通る)。
-        eval-mkhost-home-user-missing =
+        # mkHost に home を渡すと、評価が止まる (home なしなら通る)。ユーザの home は mkHome で別に作る。
+        eval-mkhost-rejects-home =
           let
             try =
-              username:
-              builtins.tryEval (
-                builtins.unsafeDiscardStringContext
-                  (inputs.self.lib.mkHost {
-                    self = inputs.self;
-                    hostname = "alice-box";
-                    hardware = ./tests/fixtures/hardware-configuration.nix;
-                    stateVersion = "26.05";
-                    users.alice.admin = true;
-                    modules = [ bootloaderForEval ];
-                    home = {
-                      inherit username;
-                      stateVersion = "26.05";
-                      git = {
-                        name = "Alice";
-                        email = "alice@example.invalid";
-                      };
-                    };
-                  }).nixosConfigurations.alice-box.config.system.build.toplevel.drvPath
-              );
-          in
-          if (try "alice").success && !(try "carol").success then
-            evalCheck "eval-mkhost-home-user-missing" [ ]
-          else
-            throw "home.username が users に居ないのに評価が通った (または居るのに止まった)";
-
-        # mkHost に home を渡したときの、NixOS の側と home の側の食い違いを、評価の時点で止める (tryEval)。
-        #  - home が頼る機能 (hyprland) を NixOS の側で切ると止まる。両方有効なら通る
-        #  - fcitx5 は NixOS の側と home の側の両方が真なら止まる。一方だけ・両方偽なら通る
-        eval-mkhost-home-consistency =
-          let
-            try =
-              {
-                nixos ? { },
-                home ? { },
-              }:
+              extra:
               (builtins.tryEval (
                 builtins.unsafeDiscardStringContext
-                  (inputs.self.lib.mkHost {
-                    self = inputs.self;
-                    hostname = "alice-box";
-                    hardware = ./tests/fixtures/hardware-configuration.nix;
-                    stateVersion = "26.05";
-                    users.alice.admin = true;
-                    modules = [
-                      bootloaderForEval
-                      nixos
-                    ];
-                    home = {
-                      username = "alice";
+                  (inputs.self.lib.mkHost (
+                    {
+                      self = inputs.self;
+                      hostname = "alice-box";
+                      hardware = ./tests/fixtures/hardware-configuration.nix;
                       stateVersion = "26.05";
-                      git = {
-                        name = "Alice";
-                        email = "alice@example.invalid";
-                      };
-                      modules = [ home ];
-                    };
-                  }).nixosConfigurations.alice-box.config.system.build.toplevel.drvPath
+                      users.alice.admin = true;
+                      modules = [ bootloaderForEval ];
+                    }
+                    // extra
+                  )).nixosConfigurations.alice-box.config.system.build.toplevel.drvPath
               )).success;
-            fcitx5 = v: { strata.fcitx5.enable = v; };
           in
           if
             try { }
-            && !(try { nixos.strata.hyprland.enable = false; })
-            # home 側でも hyprland を切れば (要求が無くなるので) 通る
-            && try {
-              nixos.strata.hyprland.enable = false;
-              home.strata.hyprland.enable = false;
-            }
-            # profile-workstation は home の fcitx5 を既定で有効にする
-            && !(try { nixos = fcitx5 true; })
-            && try {
-              nixos = fcitx5 true;
-              home = fcitx5 false;
-            }
-            && try {
-              nixos = fcitx5 false;
-              home = fcitx5 true;
-            }
-            && try {
-              nixos = fcitx5 false;
-              home = fcitx5 false;
-            }
+            && !(try {
+              home = {
+                username = "alice";
+                stateVersion = "26.05";
+                git = {
+                  name = "Alice";
+                  email = "alice@example.invalid";
+                };
+              };
+            })
           then
-            evalCheck "eval-mkhost-home-consistency" [ ]
+            evalCheck "eval-mkhost-rejects-home" [ ]
           else
-            throw "mkHost に home を渡したときの NixOS と home の食い違いの検査が、期待どおりに止める・通すになっていない";
+            throw "mkHost に home を渡しても止まらない (または home なしで止まる)";
 
         # CHANGE-ME の残った mkHome・mkHost は評価が止まる (値を埋めれば通る)。
         eval-change-me =
@@ -783,7 +729,7 @@
         # 標準の機械の home (profiles/workstation) で機能を1つ切っても評価でき、その機能のパッケージが無い。
         feature-profile-hyprland-off =
           let
-            h = machine.homeConfigurations.nixos.extendModules {
+            h = machineHome.homeConfigurations.nixos.extendModules {
               modules = [ { strata.hyprland.enable = false; } ];
             };
             names = map (p: p.name or (p.pname or "?")) h.config.home.packages;
@@ -802,8 +748,7 @@
         # (代役の関数はどれも表を返す。設定の値そのものではなく、Lua として成り立つかを見る)。
         wezterm-config =
           let
-            lua =
-              inputs.self.homeConfigurations.nixos.config.xdg.configFile."wezterm/wezterm.lua".source;
+            lua = inputs.self.homeConfigurations.nixos.config.xdg.configFile."wezterm/wezterm.lua".source;
             stub = pkgs.writeText "wezterm-stub.lua" ''
               local any
               any = setmetatable({}, { __index = function() return any end, __call = function() return any end })

@@ -44,7 +44,7 @@ flowchart TB
 | OS | アカウント・ログイン画面の項目・システムの常駐・GPU の初回設定・音 | 機械の flake (`lib.mkHost`)。NixOS 以外では `strata-setup-host` | 管理者 |
 | ハード | hardware-configuration・ブートローダ・Secure Boot の shim・ESP の場所 | 機械の flake の `hardware` と `modules` | 管理者 |
 
-自分専用の機械では、機械の flake に `home` を渡すと、同じ lock で NixOS と home の両方が組めます。
+自分専用の機械も、ユーザが1人の B (機械の flake は `/etc/nixos`、ユーザの flake は `~/.dotfile`) として同じ形で組みます。
 
 ## 決定
 
@@ -65,9 +65,13 @@ flowchart TB
 ### D3 組み立ては mkHome と mkHost
 
 - `lib.mkHome`: 1人のユーザの home。`homeConfigurations.{nixos,genericLinux}` と `apps.switch` を返します。`switch` は `/etc/NIXOS` の有無で入口を選び、取り違えは適用の時点で止まります
-- `lib.mkHost`: 1台の NixOS。`users` に並べた名前のアカウントを作ります。`home` を渡すと、`mkHome` の出力も一緒に返します
+- `lib.mkHost`: 1台の NixOS。`users` に並べた名前のアカウントを作ります。`home` は受け取りません (渡すと評価が止まる)
 
-捨てた案: 1台 = 1ユーザを束ねる関数1つ。home だけを使う機械 (Ubuntu) にも hardware を求めることになり、共有の機械も表せません。
+場面は A (home だけ) と B (機械の flake と、ユーザごとのユーザの flake) の2つです。自分専用の機械も、ユーザが1人の B にします。
+
+- 理由: 形を1つにするため。以前は、自分専用の機械の C (mkHost に `home` を渡し、lock を1つにする形) も持っていましたが、B と C が分かれている理由が薄く、手順・検査・文書が二重になっていました。C の利点だった lock の一致と評価の時点の検査は、D5 の版を持たないログイン画面の項目 (OS と home の版が食い違わない) と D4 の印の検査 (適用の時点で足りない機能を知らせる) で多くを受けられます
+- 失うもの: 評価の時点の検査 (home が頼る機能が OS の側で無効なのを評価で止める)、fcitx5 が OS の側と home の側の両方で有効なことの検出、更新が機械の flake とユーザの flake の2回になること。評価の時点の検査の前者は、適用の時点の印の検査が残ります
+- 捨てた案: C を残す (形が2つになる)。1台 = 1ユーザを束ねる関数1つ (home だけを使う機械 (Ubuntu) にも hardware を求めることになり、共有の機械も表せません)
 
 ### D4 層の間の約束は「検査する前に減らす」
 
@@ -78,7 +82,6 @@ root でしか用意できないものだけが約束として残ります。今
 
 | 時点 | 仕組み | 破れたとき |
 | --- | --- | --- |
-| 評価 | `mkHost` に `home` を渡したとき、home が要る機能 (`strata.hostRequirements`) を NixOS の有効な機能と突き合わせる | 評価が止まる |
 | 適用 | home の activation が、OS の側の印 (`/etc/strata/host.json`) を読む | 警告と直し方を出す。`strata.strictHostCheck = true` で失敗にできる |
 
 - 適用の時点の既定が警告なのは、共有の機械で、root を持たない利用者が自分の home を当てられなくなるのを避けるためです
@@ -136,6 +139,6 @@ NixOS のユーザの D-Bus (dbus-broker) は、起動の登録の置き場を�
 ## 既知の制約
 
 - NixOS 以外の GPU の設定は、Nix の版つきのパスを指します。ドライバの版が変わる更新のあとは、`sudo strata-setup-host` の打ち直しが要ることがあります
-- fcitx5 は home の側に置いています (試し)。NixOS の側の fcitx5 とは、どちらか一方だけを有効にします (両方有効だと `mkHost` の評価が止まります)
+- fcitx5 は home の側に置いています (試し)。NixOS の側の fcitx5 とは、どちらか一方だけを有効にします (B では両方有効の検出はありません。印に載せるかは未定です)
 - Ubuntu の GNOME のセッションでは、GNOME の ibus と fcitx5 の食い違いを確かめていません
 - macOS は対象外です

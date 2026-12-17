@@ -193,8 +193,6 @@ root でしか用意できないものだけが、OS の側と home の間の約
 - **適用の時点の検査**: home-manager の適用 (`nix run .#switch`) の最初に、印を読んで `strata.hostRequirements` が全部在るかを見ます。足りなければ、何が足りないかと直し方を出します。
   既定は警告だけで適用は続けます (共有の機械で、root を持たないユーザが自分の home を当てられなくなるのを避けるため)。`strata.strictHostCheck = true` で失敗にします。
   印の場所は環境変数 `STRATA_HOST_STAMP` で差し替えられます (試験用)
-- **評価の時点の検査**: `lib.mkHost` に `home` を渡すと、home が頼る機能が NixOS の側で有効でないとき、評価が分かる文言で止まります。
-  fcitx5 は NixOS の側と home の側の**ちょうど一方**だけで有効にします (両方有効なら評価が止まる。入力方式を使わないなら両方 false)
 - **機能を足すとき**: `lib/host-contract.nix` の `features` と、`features/host-os/setup-host.nix` の `provisioners` に足します (後者を忘れると評価が落ちます)
 
 ### ssh と git の署名
@@ -229,7 +227,7 @@ nix run ~/.dotfile#switch   # (自分の flake) allowed_signers が鍵から作�
 
 `nix flake check` は、`lib.mkHome`・`lib.mkHost` を別の値 (alice) で呼んだ評価 (`eval-mkhome`・`eval-mkhost-*`。値の反映・Secure Boot の shim を使わない機械・users のグループ・`home.username` が `users` に居ないときの停止・CHANGE-ME の停止) と、部品だけで組んだ `nixosConfigurations.parts-only` と `homeConfigurations.parts-only`
 (`specialArgs` なし、ダミーの hardware と仮のユーザ) の評価を通します。実機では使いません。
-層の間の約束も試験します (`nixos-host-stamp`・`host-stamp-check`・`setup-host`・`hyprland-session-entry`・`eval-mkhost-home-consistency`。印・検査・`strata-setup-host`・ログイン画面の項目・mkHost の食い違いの停止)。
+層の間の約束も試験します (`nixos-host-stamp`・`host-stamp-check`・`setup-host`・`hyprland-session-entry`・`eval-mkhost-rejects-home`。印・検査・`strata-setup-host`・ログイン画面の項目・mkHost に home を渡したときの停止)。
 
 ## 標準の機械 (profiles/workstation)
 
@@ -322,7 +320,7 @@ strata を更新しても、自分の flake を書き換え直す必要はあり
 | 関数 | 単位 | 返すもの |
 | --- | --- | --- |
 | `lib.mkHome` | ユーザ (home-manager だけ。NixOS でも Ubuntu などでも同じ) | `homeConfigurations.{nixos,genericLinux}`・`apps.<system>.switch` |
-| `lib.mkHost` | 機械 (NixOS。OS とハード) | `nixosConfigurations.<hostname>` (`home` を渡すと、mkHome の出力も) |
+| `lib.mkHost` | 機械 (NixOS。OS とハード) | `nixosConfigurations.<hostname>` |
 
 ```
 strata (この repo)       nixosModules / homeModules / lib.{mkHome,mkHost} / templates.{home,host}
@@ -330,13 +328,12 @@ strata (この repo)       nixosModules / homeModules / lib.{mkHome,mkHost} / te
 自分の flake (公開しない)  ユーザの flake (templates.home) / 機械の flake (templates.host)
 ```
 
-次の3つの場面を、同じ部品で組めます。
+次の2つの場面を、同じ部品で組めます。
 
 | 場面 | 持つ flake |
 | --- | --- |
 | A. Ubuntu などで home だけ使う | ユーザの flake (home) |
-| B. 共有の NixOS 機 (管理者と、複数のユーザ) | 管理者が機械の flake (host)、各ユーザが自分のユーザの flake (home) |
-| C. 自分専用の NixOS 機 | 機械の flake 1つ (host に自分の `home` も入れる。lock も1つ) |
+| B. NixOS の機械 (自分専用の機械も、ユーザが1人の B) | 管理者が機械の flake (host。`/etc/nixos`)、各ユーザが自分のユーザの flake (home。`~/.dotfile`) |
 
 flakes がまだ有効でなければ、以降の `nix` に `NIX_CONFIG="experimental-features = nix-command flakes"` を付けます。
 
@@ -358,50 +355,50 @@ Hyprland を使うなら、Ubuntu では `sudo strata-setup-host` を1回打ち�
 
 Nix を入れるところから、GPU・zsh・ログイン画面の設定までは「[NixOS 以外 (Ubuntu) で使う](#nixos-以外-ubuntu-で使う)」を見てください。
 
-### B. 共有の NixOS 機
+### B. NixOS の機械
 
-管理者が機械の flake を持ち、アカウントを作ります。各ユーザは、自分のユーザの flake (A と同じ) を持ちます。
+機械の flake は `/etc/nixos` に置き (`sudo nixos-rebuild switch` が引数なしで拾います。`hardware-configuration.nix` は `nixos-generate-config` が元からそこに置きます。
+root だけが書けるので、OS を変えられるのは管理者だけです)、管理者が機械を組みます。各ユーザは、自分のユーザの flake (A と同じ。`~/.dotfile`) で home を持ちます。
+自分専用の機械も、ユーザが1人の B です。機械の flake と、ユーザの flake は別で、lock も別に持ちます。
 
 ```sh
-# 管理者: 1. ひな形から機械の flake を作る
-mkdir ~/.dotfile && cd ~/.dotfile
-nix flake init -t github:lazyhoge/strata#host
+# 管理者: 1. /etc/nixos にひな形から機械の flake を作る (今の configuration.nix は退ける)
+cd /etc/nixos
+sudo mv configuration.nix configuration.nix.orig
+sudo nix flake init -t github:lazyhoge/strata#host
+#    hardware-configuration.nix は既にあるので、init は「refusing to overwrite existing file」と言って
+#    本物を残す (それでよい。init はこの1件の衝突で失敗を返すが、flake.nix は書けている)
 
 # 2. flake.nix の hostname と users のユーザ名 (CHANGE-ME) を書き換える。
 #    users に、この機械にアカウントを作る全員を並べる (admin = true で wheel)。
+#    置き換え前の OS のループマウント (snap など) が fileSystems に入っていたら消す。
 #    CHANGE-ME が残っていると、評価が止まる
 
-# 3. hardware を写す (ひな形のままだと評価が止まる)。
-#    置き換え前の OS のループマウント (snap など) が fileSystems に入っていたら消す
-cp /etc/nixos/hardware-configuration.nix ~/.dotfile/hardware-configuration.nix
+# 3. NixOS を当てる (flake の中の hostname を、今のホスト名から自動で選ぶ。
+#    hostname を今のホスト名から変えたときは、初回だけ --flake /etc/nixos#<hostname> を付ける)
+sudo nixos-rebuild switch
 
-# 4. NixOS を当てる
-nixos-rebuild switch --flake .#<hostname> --sudo
-
-# ユーザ: 自分の flake を A の 1・2 で作り、ログインして当てる
+# ユーザ: 自分のユーザの flake を A の 1・2 で作り、ログインして当てる
 nix run .#switch
 ```
 
 新しいユーザにはパスワードを付けてください (`sudo passwd <username>`。付けるまで GDM からログインできません)。
-
-### C. 自分専用の NixOS 機
-
-機械の flake (B の管理者の手順) に、自分の `home` を足します。flake も lock も1つで、`nixosConfigurations` と `homeConfigurations`・`apps.switch` が一緒に返ります。
-ひな形 (templates.host) の `home` のコメントを外し、値を書き換えます (`home.username` は `users` に居ること。居なければ評価が止まります)。
-
-```sh
-nix flake init -t github:lazyhoge/strata#host    # B の 1〜3 と同じ。続けて、home のコメントを外して値を埋める
-nixos-rebuild switch --flake .#<hostname> --sudo
-nix run .#switch                                  # home-manager
-```
+`lib.mkHost` に `home` を渡すと評価が止まります (ユーザの home は、ユーザの flake が `lib.mkHome` で別に作ります)。
 
 ### 更新
 
+更新は2か所です。機械の flake (`/etc/nixos`) とユーザの flake (`~/.dotfile`) は、lock が別なので別々に進めます。
+
 ```sh
+# 管理者 (NixOS の機械だけ)
+cd /etc/nixos
+sudo nix flake update strata                 # strata と、strata が lock した nixpkgs などを進める
+sudo nixos-rebuild switch
+
+# ユーザ (home)
 cd ~/.dotfile
-nix flake update strata                     # strata と、strata が lock した nixpkgs などを進める
-nixos-rebuild switch --flake .#<hostname> --sudo    # NixOS の機械だけ
-nix run .#switch                                    # home
+nix flake update strata
+nix run .#switch
 ```
 
 ### 追加の設定 (この機械だけ・非公開のもの)
@@ -442,7 +439,7 @@ nix run .#switch                                    # home
 
 ### `lib.mkHost` の引数
 
-`inputs.strata.lib.mkHost { ... }` が返すのは `nixosConfigurations.<hostname>` です (`home` を渡すと mkHome の出力も)。
+`inputs.strata.lib.mkHost { ... }` が返すのは `nixosConfigurations.<hostname>` です。
 
 | 引数 | 既定 | 意味 |
 | --- | --- | --- |
@@ -454,7 +451,7 @@ nix run .#switch                                    # home
 | `profile` | `"workstation"` | 役割。`null` なら役割なし |
 | `system` | `"x86_64-linux"` | |
 | `modules` | `[ ]` | この機械の値と追加の NixOS モジュール (Secure Boot の shim・ESP の位置など) |
-| `home` | `null` | mkHome の引数 (`self`・`system` は省く)。渡すと mkHome の出力も一緒に返す。`home.username` は `users` に居ること |
+| `home` | `null` | 受け取らない。渡すと評価が止まる (ユーザの flake を templates.home で別に作り、`lib.mkHome` を呼ぶ) |
 
 役割 (`profiles/workstation`) は名前や値を受け取らない素のモジュールで、`nixosModules.profile-workstation`・`homeModules.profile-workstation` として出ます。
 mkHome・mkHost を使わない人も、自分の `nixosSystem`・`homeManagerConfiguration` から import できます。名前・ホームディレクトリ・git の値・hostName・stateVersion は、mkHome・mkHost が小さなモジュールとして足します。

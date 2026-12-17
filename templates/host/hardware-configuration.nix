@@ -1,4 +1,5 @@
-# /etc/nixos/hardware-configuration.nix を、この機械のもので写す (置き換える)。
+# 機械の flake を /etc/nixos に置くとき (README の B)、このファイルは使われない (nix flake init は、そこに元からある本物を上書きしない)。
+# 別の場所に置くときは、この機械のもので写す (置き換える)。
 #   cp /etc/nixos/hardware-configuration.nix ./hardware-configuration.nix
 # 置き換え前の OS のループマウント (snap など) が fileSystems に入っていたら消す。
 #
