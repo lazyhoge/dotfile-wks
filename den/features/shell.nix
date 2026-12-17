@@ -1,10 +1,34 @@
-# 機能 shell (aspect strata.shell)。今の module (features/shell/) を包むだけ。aspect を includes に並べると有効になる (strata.shell.enable = true)。
-# OS の分 (nixos) は機械の aspect が、home の分 (homeManager) はユーザの aspect が並べて選ぶ。
+# 機能 shell (aspect strata.shell): シェル (zsh・fzf・eza・starship)。home の分はユーザの aspect が選ぶ。
 {
-  strata.shell = {
-    homeManager = {
-      imports = [ ../../features/shell/home.nix ];
-      strata.shell.enable = true;
+  strata.shell.homeManager = {
+    programs.zsh = {
+      enable = true;
+      # 過去に打ったコマンドを薄く先回りして出す
+      autosuggestion.enable = true;
+      # 打っている途中のコマンドに色を付ける
+      syntaxHighlighting.enable = true;
+      # 途中まで打って ↑↓ で、その文字列を含む履歴だけをたどる
+      historySubstringSearch.enable = true;
+    };
+
+    # Ctrl-R で履歴、Ctrl-T でファイル、Alt-C でディレクトリをあいまい検索する
+    programs.fzf.enable = true;
+
+    # ls などを eza の別名にする (アイコン付き、git の状態も出す)
+    programs.eza = {
+      enable = true;
+      icons = "auto";
+      git = true;
+    };
+
+    programs.starship = {
+      enable = true;
+      settings = {
+        add_newline = false;
+        aws.disabled = true;
+        gcloud.disabled = true;
+        line_break.disabled = true;
+      };
     };
   };
 }

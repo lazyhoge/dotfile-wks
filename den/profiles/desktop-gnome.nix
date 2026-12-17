@@ -1,4 +1,4 @@
-# 組 desktop-gnome (aspect strata.desktop-gnome): 標準のデスクトップ。今の profiles/nixos/desktop-gnome.nix と同じ中身。
+# 組 desktop-gnome (aspect strata.desktop-gnome): 標準のデスクトップ (GNOME)。
 { lib, strata, ... }:
 {
   strata.desktop-gnome = {

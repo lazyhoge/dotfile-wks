@@ -1,7 +1,8 @@
-# 組 minimal (aspect strata.minimal): CLI だけで足りる機械。今の profiles/nixos/minimal.nix が有効にしている機能を並べるだけ。
+# 組 minimal (aspect strata.minimal): CLI だけで足りる機械。仕組みと、最小の機能を並べるだけ。
 { strata, ... }:
 {
   strata.minimal.includes = [
+    strata.core
     strata.nix-defaults
     strata.cli-tools
   ];

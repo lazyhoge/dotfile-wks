@@ -1,10 +1,14 @@
-# 機能 network-manager (aspect strata.network-manager)。今の module (features/network-manager/) を包むだけ。aspect を includes に並べると有効になる (strata.networkManager.enable = true)。
-# OS の分 (nixos) は機械の aspect が、home の分 (homeManager) はユーザの aspect が並べて選ぶ。
+# 機能 network-manager (aspect strata.network-manager): NetworkManager と、strata.users のユーザの networkmanager グループ。
+# strata.users は仕組み (strata.core) が宣言する。OS の分は機械の aspect が選ぶ。
+{ lib, ... }:
 {
-  strata.network-manager = {
-    nixos = {
-      imports = [ ../../features/network-manager/nixos.nix ];
-      strata.networkManager.enable = true;
+  strata.network-manager.nixos =
+    { config, ... }:
+    {
+      networking.networkmanager.enable = lib.mkDefault true;
+
+      users.users = lib.mapAttrs (_: _: {
+        extraGroups = lib.mkBefore [ "networkmanager" ];
+      }) config.strata.users;
     };
-  };
 }

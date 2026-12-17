@@ -1,10 +1,12 @@
-# 機能 audio (aspect strata.audio)。今の module (features/audio/) を包むだけ。aspect を includes に並べると有効になる (strata.audio.enable = true)。
-# OS の分 (nixos) は機械の aspect が、home の分 (homeManager) はユーザの aspect が並べて選ぶ。
+# 機能 audio (aspect strata.audio): PipeWire によるオーディオ。OS の分は機械の aspect が選ぶ。
 {
-  strata.audio = {
-    nixos = {
-      imports = [ ../../features/audio/nixos.nix ];
-      strata.audio.enable = true;
+  strata.audio.nixos = {
+    services.pulseaudio.enable = false;
+    security.rtkit.enable = true;
+    services.pipewire = {
+      enable = true;
+      alsa.enable = true;
+      pulse.enable = true;
     };
   };
 }

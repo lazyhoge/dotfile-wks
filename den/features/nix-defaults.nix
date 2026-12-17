@@ -1,10 +1,26 @@
-# 機能 nix-defaults (aspect strata.nix-defaults)。今の module (features/nix-defaults/) を包むだけ。aspect を includes に並べると有効になる (strata.nixDefaults.enable = true)。
-# OS の分 (nixos) は機械の aspect が、home の分 (homeManager) はユーザの aspect が並べて選ぶ。
+# 機能 nix-defaults (aspect strata.nix-defaults): nix の gc・auto-optimise-store・trusted-users の既定。
+# flakes の有効化だけは仕組み (strata.core) が持つ。OS の分は機械の aspect が選ぶ。
+{ lib, ... }:
 {
-  strata.nix-defaults = {
-    nixos = {
-      imports = [ ../../features/nix-defaults/nixos.nix ];
-      strata.nixDefaults.enable = true;
+  strata.nix-defaults.nixos = {
+    nix = {
+      # root として走るので刈れるのは /nix/var/nix/profiles 配下だけ。
+      # 単独の home-manager の世代は ~/.local/state/nix/profiles にあり
+      # ここでは届かないため、組 cli (den/profiles/cli.nix) 側にも nix.gc を置く。
+      # 値は mkDefault なので、利用者は上書きできる。
+      gc = {
+        automatic = lib.mkDefault true;
+        dates = lib.mkDefault "weekly";
+        options = lib.mkDefault "--delete-older-than 7d";
+      };
+      settings = {
+        auto-optimise-store = lib.mkDefault true;
+        # リスト型なので mkDefault にせず、利用者の値に足し合わせる
+        trusted-users = [
+          "root"
+          "@wheel"
+        ];
+      };
     };
   };
 }
