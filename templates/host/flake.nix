@@ -40,8 +40,16 @@
 
       # 中身 (部品・組) と、この機械の値と追加のモジュール。mkHost が自分で読むのは仕組み (core) と hardware と modules だけ
       modules = [
-        # 標準の組 (部品を並べたもの)。自分の中身に替えるときはここを替える
-        inputs.strata.nixosModules.profile-workstation
+        # 組。標準は desktop-gnome (GNOME・Firefox・日本語の入力・NetworkManager・git・vim。home-manager を持たない人もすぐ使える)。
+        # CLI だけの機械 (GUI・NetworkManager・日本語のロケールを入れない) は `inputs.strata.nixosModules.minimal` に替える。
+        # 組の上に `strata.<部品>.enable = true/false` を足して、部品を足し引きできる (README の「中身の選び方」)
+        inputs.strata.nixosModules.desktop-gnome
+
+        # 足し算で選ぶもの (組には入れていない):
+        #   { strata.hyprland.enable = true; }   # ログイン画面に Hyprland の項目を足す (中身はユーザの flake の desktop-hyprland)
+        #   { strata.wireshark.enable = true; }  # Wireshark と、パケットを取る権限
+        # ログインシェルを zsh にする (シェルは機械の flake が NixOS の書き方で決める):
+        #   ({ pkgs, ... }: { programs.zsh.enable = true; users.users."<ユーザ名>".shell = pkgs.zsh; })
 
         # ブートローダ。Secure Boot の shim を使うなら、次の2行を消して下の shim の設定にする
         {
@@ -60,6 +68,7 @@
         #     boot.loader.efi.efiSysMountPoint = "/boot/efi";
         #   }
 
+        # NixOS の既定のセッションは組が gnome にしている。変えるなら: { services.displayManager.defaultSession = "strata-hyprland"; }
         # その他の例:
         #   { services.openssh.enable = true; }
         #   inputs.private.nixosModules.default

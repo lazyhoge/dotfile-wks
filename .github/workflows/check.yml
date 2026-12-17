@@ -107,3 +107,23 @@ jobs:
           name: nixos-session-screenshot
           path: vm-test-result/*.png
           if-no-files-found: ignore
+
+  # CLI だけの機械 (組 minimal) の VM 試験 (起動して、git・vim・nix が使え、GUI・日本語のロケールが入っていない)
+  vm-test-nixos-minimal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: /dev/kvm を誰でも使えるようにする
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: cachix/install-nix-action@v31
+        with:
+          nix_path: nixpkgs=channel:nixos-26.05
+          # NixOS の VM 試験の derivation は kvm の機能を要求する
+          extra_nix_config: |
+            system-features = nixos-test benchmark big-parallel kvm
+      - name: nix build .#test-nixos-minimal
+        run: nix build .#test-nixos-minimal -L

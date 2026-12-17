@@ -29,6 +29,25 @@ in
 
   options.strata.hyprland.enable = lib.mkEnableOption "Hyprland のデスクトップ (waybar・rofi・mako・テーマなど。ブラウザ・端末・フォントは別の機能)";
 
+  # Hyprland の設定 (キーバインド・環境変数) が名指しするアプリ。入れる部品は別 (strata.browser など) で、ここは起動する名前だけを決める
+  options.strata.hyprland = {
+    terminal = lib.mkOption {
+      type = lib.types.str;
+      default = "kitty";
+      description = "Super+Q で開く端末のコマンド名と、環境変数 TERMINAL。";
+    };
+    browser = lib.mkOption {
+      type = lib.types.str;
+      default = "vivaldi";
+      description = "Super+B で開くブラウザのコマンド名と、環境変数 BROWSER。";
+    };
+    fileManager = lib.mkOption {
+      type = lib.types.str;
+      default = "nautilus";
+      description = "Super+F で開くファイラのコマンド名。";
+    };
+  };
+
   config = lib.mkIf config.strata.hyprland.enable {
     # ログイン画面の項目 (strata-hyprland) は、root でしか置けない。OS の側が用意する
     # (NixOS: strata.hyprland.enable。NixOS 以外: sudo strata-setup-host)。

@@ -1,7 +1,8 @@
-# NixOS の VM 試験: 標準の機械 (profiles/workstation) で、ログイン画面から Hyprland に入れる。
+# NixOS の VM 試験: 組 desktop-gnome + Hyprland の項目の機械で、ログイン画面から Hyprland に入れる。
+# home を持たない bob は、既定のセッションを試験で上書きしない機械で、組の既定のまま GNOME に入り、日本語が打てる。
 # 打ち方: nix build .#test-nixos-session -L   (重いので nix flake check では走らせない。結果のスクリーンショットは result/ に入る)
 #
-# 機械は lib.mkHost と同じ組み立て (modules に profile-workstation・users に alice (admin)・Secure Boot の shim は切る) に、
+# 機械は lib.mkHost と同じ組み立て (modules に desktop-gnome と Hyprland の項目・users に alice (admin)・Secure Boot の shim は切る) に、
 # 試験用の追加 (GDM の自動ログイン・メモリ・画面の装置) を足したもの。
 # home は lib.mkHome の alice の homeConfigurations.nixos を VM に入れ、試験の中で alice として activate してから
 # ログインさせる (単独の home-manager なので NixOS の設定には入らない。VM の Nix DB には無いので additionalPaths で入れる)。
@@ -17,8 +18,10 @@ let
       username = user;
       stateVersion = "26.05";
       modules = [
-        homeModules.profile-workstation
+        homeModules.cli
+        homeModules.desktop-hyprland
         {
+          strata.desktopApps.enable = true;
           programs.git.settings.user = {
             name = "Alice";
             email = "alice@example.invalid";
@@ -28,63 +31,76 @@ let
     }).homeConfigurations.nixos.activationPackage;
   # alice の機械 (Hyprland) と bob の機械 (GNOME) の共通の組み立て。
   # bob は home-manager を何も当てないユーザ (OS の側だけで日本語が打てることを見る)。
-  machineModule =
-  { lib, pkgs, ... }:
-  {
-    imports = [ nixosModules.profile-workstation ];
+  machineBase =
+    { lib, pkgs, ... }:
+    {
+      imports = [ nixosModules.desktop-gnome ];
 
-    # lib.mkHost が足す値と同じ (名前以外)。Secure Boot の shim は切る (VM は ESP を持たない)
-    strata.users.${user}.admin = true;
-    strata.users.bob = { };
-    strata.secureBootShim.enable = false;
-    system.stateVersion = "26.05";
+      # Hyprland のログインの項目 (組には入れず、足し算で選ぶ)
+      strata.hyprland.enable = true;
 
-    # 試験用の追加
-    services.displayManager.autoLogin = {
-      enable = true;
-      inherit user;
-    };
-    # activate が要るユーザの systemd を、ログインの前から立てておく
-    users.users.${user}.linger = true;
+      # lib.mkHost が足す値と同じ (名前以外)。Secure Boot の shim は切る (VM は ESP を持たない)
+      strata.users.${user}.admin = true;
+      strata.users.bob = { };
+      strata.secureBootShim.enable = false;
+      system.stateVersion = "26.05";
 
-    virtualisation = {
-      memorySize = 6144;
-      cores = 4;
-      diskSize = 8192;
-      resolution = {
-        x = 1280;
-        y = 800;
+      # 試験用の追加
+      # activate が要るユーザの systemd を、ログインの前から立てておく
+      users.users.${user}.linger = true;
+
+      virtualisation = {
+        memorySize = 6144;
+        cores = 4;
+        diskSize = 8192;
+        resolution = {
+          x = 1280;
+          y = 800;
+        };
+        additionalPaths = [ home ];
+        qemu.options = [
+          "-vga none"
+          "-device virtio-vga"
+        ];
       };
-      additionalPaths = [ home ];
-      qemu.options = [
-        "-vga none"
-        "-device virtio-vga"
+      boot.kernelModules = [ "virtio_gpu" ];
+
+      environment.systemPackages = [
+        pkgs.jq
+        pkgs.zenity
       ];
     };
-    boot.kernelModules = [ "virtio_gpu" ];
-
-    environment.systemPackages = [
-      pkgs.jq
-      pkgs.zenity
-    ];
-  };
 
 in
 pkgs.testers.runNixOSTest {
   name = "strata-nixos-session";
 
-  # 機械の側が nixpkgs.config (allowUnfree) を持つので、pkgs を読み取り専用にしない
+  # 機械が nixpkgs の設定 (nixpkgs.config など) を足せるように、pkgs を読み取り専用にしない (組は allowUnfree を設定しない)
   node.pkgsReadOnly = false;
 
   # 描画は加速なし (ソフトウェア)。画面の装置は virtio-vga (Ubuntu の VM の試験と同じ)
-  nodes.machine = machineModule;
-  # bob が GDM から GNOME に入る機械。alice の機械と同じ組み立てで、自動ログインと既定のセッションだけ替える
+  # alice が GDM から Hyprland に入る機械。alice を Hyprland に自動ログインさせるための既定のセッションの指定は、この試験の中だけで行う
+  # (組の既定は gnome)
+  nodes.machine =
+    { lib, ... }:
+    {
+      imports = [ machineBase ];
+      services.displayManager.autoLogin = {
+        enable = true;
+        inherit user;
+      };
+      services.displayManager.defaultSession = lib.mkForce "strata-hyprland";
+    };
+  # bob が GDM から GNOME に入る機械。alice の機械と同じ組み立てで、自動ログインのユーザだけ替える。
+  # 既定のセッションは試験で上書きしない (組 desktop-gnome の既定の gnome のまま入ることを見る)
   nodes.gnome =
     { lib, ... }:
     {
-      imports = [ machineModule ];
-      services.displayManager.autoLogin.user = lib.mkForce "bob";
-      services.displayManager.defaultSession = lib.mkForce "gnome";
+      imports = [ machineBase ];
+      services.displayManager.autoLogin = {
+        enable = true;
+        user = "bob";
+      };
       users.users.alice.linger = lib.mkForce false;
     };
 

@@ -5,6 +5,27 @@
 
 ## 未リリース
 
+### 壊す変更 (中身の分け直し。docs/design.md の D2・D2a)
+
+- `nixosModules.profile-workstation`・`homeModules.profile-workstation` は無くなりました (互換の名前は残していません)。用途の組に分かれました。
+  - NixOS: `nixosModules.minimal` (nixDefaults・cliTools)・`nixosModules.desktop-gnome` (minimal + gnome・audio・fonts・localeJa・networkManager・firefox)
+  - home: `homeModules.cli` (shell・git・ssh・devtools)・`homeModules.desktop-hyprland` (hyprland・fcitx5・fonts・wezterm・browser)
+  - 置き換え方: 機械の flake は `desktop-gnome` に、足りないものを足し算で戻す (`strata.hyprland.enable = true;`・`strata.wireshark.enable = true;`)。ユーザの flake は `cli` と `desktop-hyprland` の2つにし、`strata.desktopApps.enable = true;` を足す
+- `nixosModules.base` は無くなり、部品に割れました: `nix-defaults` (`strata.nixDefaults`)・`cli-tools` (`strata.cliTools`。git と vim が増えました)・`locale-ja` (`strata.localeJa`)・`network-manager` (`strata.networkManager`)・`firefox` (`strata.firefox`)。どれも既定は無効で、組が有効にします
+- 全ユーザのログインシェルを zsh にする設定 (と `programs.zsh.enable`) は無くなりました。機械の flake が NixOS の書き方で決めます: `({ pkgs, ... }: { programs.zsh.enable = true; users.users.<名前>.shell = pkgs.zsh; })`
+- NetworkManager・タイムゾーン・日本語のロケールは `minimal` に入りません (`desktop-gnome` には入ります)。`minimal` で要るなら `strata.networkManager.enable`・`strata.localeJa.enable` を足します
+- 組が git の署名鍵 (`~/.ssh/id_ed25519.pub`) を決めなくなりました。`strata.git.signingKey` の既定は null (署名しない) です。署名するなら自分の flake に書きます
+- `nixpkgs.config.allowUnfree` を OS の側から外しました。OS の側で unfree が要るなら、機械の flake で許可します (home の側は `mkHome` が許可したままです)
+- 既定のセッション (`services.displayManager.defaultSession`) は `gnome` になりました (以前は Hyprland の項目があれば `strata-hyprland`)。Hyprland に既定で入れるなら、機械の flake で上書きします。GDM が覚えている最後のセッションは変わりません
+- ひな形 `templates.host` の既定は `desktop-gnome`、`templates.home` の既定は `cli` だけになりました (Hyprland は足し算)
+- `core/lib.nix` の `mkHome` が、core の home を先頭で読むようになりました。`home.packages` の並びが変わる (パッケージの中身は同じ) ので、生成物のパスが変わります
+
+### 足したもの (中身の分け直し)
+
+- `strata.hyprland.terminal`・`strata.hyprland.browser`・`strata.hyprland.fileManager` (home。Hyprland のキーバインドと環境変数が名指しするアプリ。既定は `kitty`・`vivaldi`・`nautilus` で、生成される設定は変わりません)
+- OS の側に git と vim (`strata.cliTools`) と Firefox (`strata.firefox`)
+- 組ごとの検査 (`profile-nixos-*`・`profile-home-*`)・VM 試験 `nix build .#test-nixos-minimal`
+
 ### 壊す変更 (仕組みと中身の分離。docs/design.md の D9)
 
 - `lib/` は `core/` になりました。`lib/default.nix` は `core/lib.nix`、`lib/host-contract.nix` は `core/contract.nix` です。`flake.nix` の `lib` の出力 (`mkHome`・`mkHost`) は同じで、`lib.mkSessionEntry` が増えました

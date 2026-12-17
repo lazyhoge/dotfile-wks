@@ -189,8 +189,8 @@
 
 
         bind = $mainMod, G, fullscreen,
-        bind = $mainMod, Q, exec, kitty
-        bind = $mainMod, B, exec, vivaldi
+        bind = $mainMod, Q, exec, ${config.strata.hyprland.terminal}
+        bind = $mainMod, B, exec, ${config.strata.hyprland.browser}
         bind = $mainMod, C, killactive,
         # killactive はクライアントに閉じてほしいと頼むだけ (Wayland は
         # xdg_toplevel close、X11 は WM_DELETE_WINDOW) なので、
@@ -200,7 +200,7 @@
         bind = $mainMod SHIFT, C, forcekillactive,
         # $mainMod, M の exit は置かない。確認なしにセッションごと落ちるので誤爆の
         # 被害が大きい。ログアウトは waybar の電源メニュー (powermenu.sh) から行う。
-        bind = $mainMod, F, exec, nautilus
+        bind = $mainMod, F, exec, ${config.strata.hyprland.fileManager}
         # Super+V はクリップボードの履歴 (Windows と同じ)。
         # -display-columns 2 で cliphist の行頭の ID を隠し、選んだ行を decode して貼り直す。
         # dmenu では mode-switcher を外す (理由は waybar/powermenu.sh)。

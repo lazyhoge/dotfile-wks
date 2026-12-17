@@ -21,7 +21,7 @@
 flowchart TB
   subgraph pub["strata (公開)"]
     features["features/&lt;機能&gt;/<br/>nixos.nix・home.nix・shared.nix (中身の部品)"]
-    profiles["profiles/workstation/<br/>有効にする機能の組 (中身)"]
+    profiles["profiles/<br/>用途の組 (中身)<br/>minimal・desktop-gnome・cli・desktop-hyprland"]
     core["core/ (仕組み)<br/>lib: mkHome・mkHost・約束・印・項目"]
     features --> profiles
     profiles -->|"modules として渡す"| core
@@ -53,7 +53,7 @@ flowchart TB
 | | 置き場 | 持つもの |
 | --- | --- | --- |
 | 仕組み | `core/` | mkHost・mkHome・約束 (印・`strata.host.*`)・ログイン画面の項目を作る関数・`strata.users`・`strata.hostOs` と検査・`strata-setup-host`。中身の名前を知らない |
-| 中身 | `features/`・`profiles/` | 部品 (GNOME・Hyprland・zsh・base など) と用途の組。仕組みに `modules` として渡す。外の repo のモジュールも同じ口で載せられる |
+| 中身 | `features/`・`profiles/` | 部品 (GNOME・Hyprland・cli-tools・locale-ja など) と用途の組。仕組みに `modules` として渡す。外の repo のモジュールも同じ口で載せられる |
 
 ## 決定
 
@@ -64,13 +64,32 @@ flowchart TB
 - 理由: 層で分けた木 (`modules/nixos/…` と `modules/home/…`) だと、同じ機能の名前が層ごとに違い、層の間の対応が名前から読めませんでした
 - 捨てた案: flake-parts と dendritic の仕組みをそのまま入れる。考え方 (機能で束ねる) だけを借りました。利用者が読む木を小さく保つためです
 
-### D2 組は「有効にする機能の組」だけ (中身)
+### D2 組は「用途ごとの、有効にする部品の組」だけ (中身)
 
-`profiles/workstation/{nixos,home}.nix` は、どの機能を有効にするかだけを `mkDefault` で持ちます。利用者は `strata.<機能>.enable = false` の1行で切れます。
-機械の値 (Secure Boot の shim・ESP の場所・ブートローダ) は組に入れず、機械の flake が持ちます。
-組は mkHost・mkHome が選ぶのではなく、利用者が `modules` に渡します (`strata.nixosModules.profile-workstation` など。D9)。
+組は `profiles/nixos/` と `profiles/home/` に置き、どの部品を有効にするかだけを `mkDefault` で持ちます (と、組に付く少しの値)。組は全部の部品 (`nixosModules.default`・`homeModules.default`) を読むので、利用者は組の上に `strata.<部品>.enable = true/false` を足せます。
+機械の値 (Secure Boot の shim・ESP の場所・ブートローダ・ログインシェル) は組に入れず、機械の flake が持ちます。
+組は mkHost・mkHome が選ぶのではなく、利用者が `modules` に渡します (`strata.nixosModules.desktop-gnome` など。D9)。
 
-- 理由: 組に機械の値が入っていると、Secure Boot を使わない機械が同じ組を使えません
+| 層 | 組 | 有効にする部品 |
+| --- | --- | --- |
+| OS | `minimal` | nixDefaults・cliTools (CLI だけの機械。GUI・NetworkManager・日本語のロケール・zsh は入れない) |
+| OS | `desktop-gnome` | minimal + gnome・audio・fonts・localeJa・networkManager・firefox。既定のセッションは `gnome` |
+| home | `cli` | shell・git・ssh・devtools (GUI の依存なし)。`programs.home-manager.enable`・ユーザの `nix.gc` |
+| home | `desktop-hyprland` | hyprland・fcitx5・fonts・wezterm・browser。`programs.home-manager.enable` |
+
+組に入れず、利用者が足し算で選ぶもの: OS の `strata.hyprland` (ログイン画面の項目)・`strata.wireshark`・`strata.secureBootShim`・`strata.fcitx5`、home の `strata.desktopApps`・`strata.git.signingKey` (既定 null)。
+
+- 理由: 組に機械の値が入っていると、Secure Boot を使わない機械が同じ組を使えません。用途 (CLI だけ・標準のデスクトップ・Hyprland の人) が1つの組に混ざっていると、GUI の要らない機械が GUI の依存を負います。以前の 1 つの組 `workstation` は、OS の側が GNOME + Hyprland + wireshark + zsh 固定、home の側が 10 機能すべてで、この混ざりの例でした
+
+### D2a 全ユーザ共通の設定は OS の側だけに置く。標準は GNOME
+
+全ユーザ共通の設定 (git・エディタ・Firefox・ロケール・NetworkManager・GNOME と日本語の入力) は OS の側の部品に置きます。OS の側から全ユーザの home に配ることはしません。home に入るものは、ユーザの flake に名前で見えます (黙って入るものを無くす)。
+標準は GNOME (`desktop-gnome`) です。home-manager を持たない人が、ログインした直後に「ウェブを見る・日本語を打つ・端末を開く・git で取ってくる・テキストを編集する」ができます (GNOME に付属の端末とテキストエディタ・Firefox・ibus + mozc・git)。Hyprland の人は、その上にユーザの flake の `desktop-hyprland` を足します。
+
+- 理由: 共通の設定を OS から home に配ると、ユーザが自分の flake で書いたものと競合しても、ユーザから見えません。root を持たないユーザが自分で home を当てる形 (B) とも合いません
+- ログインシェルは中身ではなく機械の値です (zsh を全員に固定すると、GUI も zsh も要らない機械が使えません)。機械の flake が NixOS の書き方で決めます
+- 既定のセッションは `gnome` です。Hyprland の項目を足しても変わりません (GDM は最後に選んだものを覚えるので、すでにある利用者は変わりません)
+- `nixpkgs.config.allowUnfree` の既定は OS の側から外しました。unfree が要る利用者が自分の機械の flake で許可します
 
 ### D3 組み立ては mkHome と mkHost
 
@@ -127,7 +146,7 @@ NixOS のユーザの D-Bus (dbus-broker) は、起動の登録の置き場を�
 ### D9 仕組みと中身を分ける。仕組みは中身の名前を知らない。検査 core-alone で守る
 
 置き場を、仕組み (`core/`) と中身 (`features/`・`profiles/`) に分けます。仕組みは mkHost・mkHome・約束 (D4)・項目を作る関数 (D5)・`strata.users`・`strata.hostOs` と検査・`strata-setup-host` (D6) で、機能や組の名前 (hyprland・gnome・zsh など) を書きません。
-中身は仕組みに `modules` として渡します。外の repo のモジュール (会社・自宅の非公開のもの) も、同じ口で載せられます。常に効く土台 (ロケール・NetworkManager・nix の掃除・全ユーザの zsh) は、仕組みではなく中身 (`features/base`) です。
+中身は仕組みに `modules` として渡します。外の repo のモジュール (会社・自宅の非公開のもの) も、同じ口で載せられます。ロケール・NetworkManager・nix の掃除・git とエディタなども仕組みではなく中身 (`features/locale-ja`・`network-manager`・`nix-defaults`・`cli-tools`) で、組が有効にします。
 境は検査 `core-alone` が機械的に守ります。`core/` だけを store に写した木から mkHost・mkHome が評価でき、core だけの home に部品のパッケージが無く、core が持つ option の名前が決めた一覧と一致します。仕組みに中身の名前が入ると、写した木に無いので評価が落ちます。
 
 - 理由: 仕組みが中身の名前を知っていると、中身を足すたびに仕組みを直し、外の中身を載せられません。目的が2つ (hw・OS・home を分けて組み、食い違いを検知する仕組みと、用途ごとの要求である中身) で、変わる速さも持ち主も違います
@@ -155,7 +174,9 @@ NixOS のユーザの D-Bus (dbus-broker) は、起動の登録の置き場を�
 | --- | --- | --- |
 | 評価の checks | 部品だけの評価・機能を1つずつ切った評価・mkHome と mkHost の値の反映・約束を破った構成が止まること・消した引数が止まること・項目と印の中身・core だけの評価 (`core-alone`)・約束が外の中身にも開いていること (`contract-open`) | `nix flake check`。CI |
 | ひな形の適用 | ひな形から作った flake を、Ubuntu の runner に実際に当てる | CI |
-| NixOS の VM 試験 | ログイン画面から Hyprland に入り、判定 (下) が通る | `nix build .#test-nixos-session`。CI |
+| 組ごとの検査 | 組ごとの表 (`nixosProfiles`・`homeProfiles`)。minimal に GUI・NetworkManager・zsh が無い・desktop-gnome に Firefox・ibus の mozc・git がある・cli に GUI の依存が無い、など | `nix flake check`。CI |
+| NixOS の VM 試験 | ログイン画面から Hyprland に入り、判定 (下) が通る。home の無い bob が組の既定のまま GNOME に入り、日本語が打てる | `nix build .#test-nixos-session`。CI |
+| NixOS の最小の機械の VM 試験 | `minimal` の機械が起動し、git・vim・nix が使え、GUI・日本語のロケールが無い | `nix build .#test-nixos-minimal`。CI |
 | Ubuntu の VM の試験 | README の手順を最初からなぞり、再起動して判定が通る | `nix run .#test-ubuntu-vm`。手元 |
 | 実機 | 同じ判定 | `nix run github:lazyhoge/strata#verify-session` |
 
@@ -168,4 +189,6 @@ NixOS のユーザの D-Bus (dbus-broker) は、起動の登録の置き場を�
 - NixOS 以外の GPU の設定は、Nix の版つきのパスを指します。ドライバの版が変わる更新のあとは、`sudo strata-setup-host` の打ち直しが要ることがあります
 - 日本語入力は、GNOME のセッションは OS の側の ibus + mozc、Hyprland のセッションは home の側の fcitx5 + mozc と、セッションごとに分けています。OS の側が出す ibus の環境変数は、Hyprland の入口が、そのセッションの中だけ付け替えます (NixOS の側の `strata.fcitx5` を有効にすると全セッションが fcitx5 になります)。systemd のユーザの環境には入口が反映しますが、D-Bus の activation 環境の ibus の値は付け替えません (Hyprland から起動しない経路には届く場合があります)
 - Ubuntu の GNOME のセッションは Ubuntu の ibus を使い、home の側の fcitx5 は起動しません (`NotShowIn=GNOME`)。Ubuntu の GNOME で mozc を入力ソースに入れるのは利用者の側です
+- 組 `desktop-hyprland` は home の側だけです。NixOS で Hyprland に入るには、機械の flake に `strata.hyprland.enable = true;` (ログイン画面の項目) も要ります (足りなければ適用の時点の検査が知らせます)
+- `strata.hyprland.terminal` を変えても、Hyprland の `windowrule` (kitty の窓を浮かせる) と rofi の端末は kitty のままです (キーバインドと環境変数だけが option になっています)
 - macOS は対象外です

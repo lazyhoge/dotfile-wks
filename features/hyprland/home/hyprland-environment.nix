@@ -4,8 +4,8 @@
   config = lib.mkIf config.strata.hyprland.enable {
     home = {
       sessionVariables = {
-        BROWSER = "vivaldi";
-        TERMINAL = "kitty";
+        BROWSER = config.strata.hyprland.browser;
+        TERMINAL = config.strata.hyprland.terminal;
 
         CLUTTER_BACKEND = "wayland";
       };

@@ -7,7 +7,7 @@
 #   outputs = inputs: inputs.strata.lib.mkHost { self = inputs.self; ... };
 #
 # 仕組み (core/) だけを読む。中身 (features の部品・profiles の組・外の repo のモジュール) の名前は知らず、
-# 呼ぶ側が `modules` にモジュールとして渡す (例: strata.nixosModules.profile-workstation)。
+# 呼ぶ側が `modules` にモジュールとして渡す (例: strata.nixosModules.desktop-gnome)。
 # 名前・ホームディレクトリ・hostName・stateVersion は、ここが小さなモジュールとして足す (specialArgs は使わない)。
 # nixpkgs・home-manager は strata (この repo) の input を使うので、呼ぶ側の flake は input を strata の1つだけにできる。
 inputs:
@@ -33,7 +33,7 @@ let
       homeDirectory ? "/home/${username}",
       system ? "x86_64-linux",
       # 中身 (部品・組・自分の追加)。何も渡さなければ、strata の部品のパッケージが1つも無い home になる。
-      # 例: [ strata.homeModules.profile-workstation { programs.git.settings.user = { name = …; email = …; }; } ]
+      # 例: [ strata.homeModules.cli { programs.git.settings.user = { name = …; email = …; }; } ]
       modules ? [ ],
       # 受け取らない。渡されたら止める (消した引数)
       profile ? null,
@@ -44,7 +44,7 @@ let
       guard =
         x:
         if profile != null then
-          throw "mkHome は profile を受け取らない。中身は modules に渡す (例: strata.homeModules.profile-workstation)"
+          throw "mkHome は profile を受け取らない。中身は modules に渡す (例: strata.homeModules.cli)"
         else if git != null then
           throw "mkHome は git を受け取らない。modules に `{ programs.git.settings.user = { name = …; email = …; }; }` を書く"
         else
@@ -58,17 +58,15 @@ let
               inherit system;
               config.allowUnfree = true;
             };
+            # 仕組み (core) を先頭で読み、そのあとに中身を載せる。modules が homeModules.default を読んでいれば、そちらも同じファイルを読むので重複は除かれる
             modules = [
+              ./home
               {
                 strata.hostOs = hostOs;
                 home = { inherit username homeDirectory stateVersion; };
               }
             ]
-            ++ modules
-            # 仕組み (core)。modules が homeModules.default を読んでいれば、そちらも同じファイルを読むので重複は除かれる。
-            # home.packages の並びは、そのファイルを最初に見つけた深さで決まる。浅い所 (先頭) に置くと、中身を載せた home の並びが
-            # 変わり、生成物の drvPath が変わる。そのため、わざと2段の入れ子の奥で読む (中身が先に読んでいれば、そちらの位置になる)
-            ++ [ { imports = [ { imports = [ ./home ]; } ]; } ];
+            ++ modules;
           }
         );
 
@@ -128,7 +126,7 @@ let
       users,
       system ? "x86_64-linux",
       # 中身 (部品・組) とこの機械の値と追加 (Secure Boot の shim・ESP の位置など)。
-      # 例: [ strata.nixosModules.profile-workstation { boot.loader.systemd-boot.enable = true; } ]
+      # 例: [ strata.nixosModules.desktop-gnome { boot.loader.systemd-boot.enable = true; } ]
       modules ? [ ],
       # 受け取らない。渡されたら止める (ユーザの home は、ユーザの flake が lib.mkHome で別に作る)
       home ? null,
@@ -142,7 +140,7 @@ let
         if home != null then
           throw "mkHost は home を受け取らない。ユーザの flake を templates.home で別に作り、lib.mkHome を呼ぶ (README の B)"
         else if profile != null then
-          throw "mkHost は profile を受け取らない。中身は modules に渡す (例: strata.nixosModules.profile-workstation)"
+          throw "mkHost は profile を受け取らない。中身は modules に渡す (例: strata.nixosModules.desktop-gnome)"
         else
           guard x;
 

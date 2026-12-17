@@ -25,15 +25,20 @@
       # system = "x86_64-linux";   # 既定。変えるなら
 
       # 中身 (部品・組・自分の追加)。mkHome が自分で読むのは仕組み (core) だけなので、何も渡さないと strata の部品が無い home になる。
-      # 標準の組 (profile-workstation) を載せ、git の名前とメール (CHANGE-ME のままでは当てられない) を書く。
-      # 追加の例 (ソフト・設定・機能を切る行):
+      # 組 cli (shell・git・ssh・devtools。GUI の依存なし) を載せ、git の名前とメール (CHANGE-ME のままでは当てられない) を書く。
+      # 足し算で選ぶもの (README の「中身の選び方」):
+      #   inputs.strata.homeModules.desktop-hyprland   # Hyprland のデスクトップ (hyprland・fcitx5・fonts・wezterm・browser)。
+      #                                                # ログイン画面の項目は OS の側が用意する (NixOS: 機械の flake の strata.hyprland.enable。Ubuntu: sudo strata-setup-host)
+      #   { strata.desktopApps.enable = true; }        # 画面のアプリ (VS Code・drawio・remmina)
+      #   ({ config, ... }: { strata.git.signingKey = "${config.home.homeDirectory}/.ssh/id_ed25519.pub"; })  # git の SSH 署名 (鍵はその機械で ssh-keygen -t ed25519 して作る)
+      # そのほかの追加の例 (ソフト・設定・機能を切る行):
       #   modules = [
       #     ({ pkgs, ... }: { home.packages = [ pkgs.hello ]; })
       #     { strata.hyprland.enable = false; }
       #     inputs.private.homeModules.default
       #   ];
       modules = [
-        inputs.strata.homeModules.profile-workstation
+        inputs.strata.homeModules.cli
         {
           programs.git.settings.user = {
             name = "CHANGE-ME";

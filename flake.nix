@@ -1,5 +1,5 @@
 {
-  description = "strata: NixOS・home-manager の部品集 (Secure Boot を有効のまま shim と MOK で lanzaboote を起動する部品を含む。profiles/workstation はその使用例)";
+  description = "strata: NixOS・home-manager の部品集 (Secure Boot を有効のまま shim と MOK で lanzaboote を起動する部品を含む。profiles/ の組はその使用例)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
@@ -32,9 +32,19 @@
         stateVersion = "26.05";
         hardware = ./tests/fixtures/hardware-configuration.nix;
         users.${username}.admin = true;
-        # 中身 (profiles/workstation) は modules に渡す。この機械の値 (Secure Boot の shim と ESP の位置) は、中身ではなく機械の側に書く
+        # 中身 (組 desktop-gnome と、足し算の Hyprland の項目・wireshark) は modules に渡す。
+        # ログインシェルの zsh と、この機械の値 (Secure Boot の shim と ESP の位置) は、中身ではなく機械の側に書く
         modules = [
-          inputs.self.nixosModules.profile-workstation
+          inputs.self.nixosModules.desktop-gnome
+          (
+            { pkgs, ... }:
+            {
+              strata.hyprland.enable = true;
+              strata.wireshark.enable = true;
+              programs.zsh.enable = true;
+              users.users.${username}.shell = pkgs.zsh;
+            }
+          )
           {
             strata.secureBootShim = {
               enable = true;
@@ -51,15 +61,22 @@
         self = inputs.self;
         inherit username system;
         stateVersion = "26.05";
-        # 中身 (profiles/workstation) と、git の名前とメール (利用者が決める) は modules に渡す
+        # 中身 (組 cli・desktop-hyprland と、足し算の画面のアプリ・署名鍵) と、git の名前とメール (利用者が決める) は modules に渡す
         modules = [
-          inputs.self.homeModules.profile-workstation
-          {
-            programs.git.settings.user = {
-              name = "Example User";
-              email = "user@example.invalid";
-            };
-          }
+          inputs.self.homeModules.cli
+          inputs.self.homeModules.desktop-hyprland
+          (
+            { config, ... }:
+            {
+              strata.desktopApps.enable = true;
+              # git の署名鍵 (この機械で `ssh-keygen -t ed25519` して作る。README の「ssh と git の署名」)。鍵が無い間はコミットが署名で落ちる
+              strata.git.signingKey = "${config.home.homeDirectory}/.ssh/id_ed25519.pub";
+              programs.git.settings.user = {
+                name = "Example User";
+                email = "user@example.invalid";
+              };
+            }
+          )
         ];
       };
 
@@ -85,6 +102,11 @@
 
             strata = {
               secureBootShim.enable = true;
+              nixDefaults.enable = true;
+              cliTools.enable = true;
+              localeJa.enable = true;
+              networkManager.enable = true;
+              firefox.enable = true;
               audio.enable = true;
               fcitx5.enable = true;
               fonts.enable = true;
@@ -192,9 +214,9 @@
         boot.loader.systemd-boot.enable = true;
         boot.loader.efi.canTouchEfiVariables = true;
       };
-      # mkHost の評価用の呼び出し (home なし、users は alice (admin) と bob)。extra は追加の NixOS の値
-      mkHostAlice =
-        extra:
+      # mkHost の評価用の呼び出し (home なし、users は alice (admin) と bob)。mods は中身 (組など)、extra は追加の NixOS の値
+      mkHostWith =
+        mods: extra:
         inputs.self.lib.mkHost {
           self = inputs.self;
           hostname = "alice-box";
@@ -204,17 +226,131 @@
             alice.admin = true;
             bob = { };
           };
-          modules = [
-            inputs.self.nixosModules.profile-workstation
+          modules = mods ++ [
             bootloaderForEval
             extra
           ];
         };
+      # 見本の機械と同じ組み合わせ (desktop-gnome + Hyprland の項目 + wireshark)
+      mkHostAlice = mkHostWith [
+        inputs.self.nixosModules.desktop-gnome
+        {
+          strata.hyprland.enable = homeLib.mkDefault true;
+          strata.wireshark.enable = homeLib.mkDefault true;
+        }
+      ];
       evalCheck =
         name: value:
         pkgs.runCommand name { } ''
           echo ${homeLib.escapeShellArg (builtins.toJSON value)} > $out
         '';
+
+      # 組ごとの検査 (評価だけ)。組を足すときは、下の表に行を足す。
+      #   nixos: { modules = 組と足し算 (mkHost の modules); expect = 設定 c から { 項目の説明 = 真偽; } }
+      #   home : { modules = 組と足し算 (mkHome の modules); expect = 設定 c から { 項目の説明 = 真偽; } }
+      stampFeatures = c: (builtins.fromJSON c.environment.etc."strata/host.json".text).features;
+      hasPkg = c: name: homeLib.any (p: homeLib.getName p == name) c.environment.systemPackages;
+      hasIbusMozc =
+        c: homeLib.any (e: homeLib.hasInfix "mozc" (e.name or "")) c.i18n.inputMethod.ibus.engines;
+      nixosProfiles = {
+        minimal = {
+          modules = [ inputs.self.nixosModules.minimal ];
+          expect = c: {
+            "GDM が無効" = !c.services.displayManager.gdm.enable;
+            "GNOME が無効" = !c.services.desktopManager.gnome.enable;
+            "NetworkManager が無効" = !c.networking.networkmanager.enable;
+            "PipeWire が無効" = !c.services.pipewire.enable;
+            "zsh が無効" = !c.programs.zsh.enable;
+            "ロケールが ja_JP でない" = c.i18n.defaultLocale != "ja_JP.UTF-8";
+            "git がある" = c.programs.git.enable && hasPkg c "git";
+            "vim がある" = c.programs.vim.enable && hasPkg c "vim";
+            "印の features が空" = stampFeatures c == [ ];
+          };
+        };
+        desktop-gnome = {
+          modules = [ inputs.self.nixosModules.desktop-gnome ];
+          expect = c: {
+            "GDM が有効" = c.services.displayManager.gdm.enable;
+            "GNOME が有効" = c.services.desktopManager.gnome.enable;
+            "NetworkManager が有効" = c.networking.networkmanager.enable;
+            "PipeWire が有効" = c.services.pipewire.enable;
+            "Firefox が有効" = c.programs.firefox.enable;
+            "ibus のエンジンに mozc" = hasIbusMozc c;
+            "ロケールが ja_JP" = c.i18n.defaultLocale == "ja_JP.UTF-8";
+            "既定のセッションが gnome" = c.services.displayManager.defaultSession == "gnome";
+            "git がある" = c.programs.git.enable && hasPkg c "git";
+            "Hyprland の項目が無い (印の features が空)" = stampFeatures c == [ ];
+          };
+        };
+        desktop-gnome-hyprland = {
+          modules = [
+            inputs.self.nixosModules.desktop-gnome
+            { strata.hyprland.enable = true; }
+          ];
+          expect = c: {
+            "印の features が hyprland だけ" = stampFeatures c == [ "hyprland" ];
+            "既定のセッションは gnome のまま" = c.services.displayManager.defaultSession == "gnome";
+          };
+        };
+      };
+      homeProfiles = {
+        cli = {
+          modules = [ inputs.self.homeModules.cli ];
+          expect =
+            h:
+            let
+              names = map (p: p.name or (p.pname or "?")) h.config.home.packages;
+              guiPrefixes = featurePackagePrefixes ++ [
+                "kitty-"
+                "waybar-"
+                "rofi-"
+                "mako-"
+              ];
+            in
+            {
+              "Hyprland が無効" = !h.config.strata.hyprland.enable;
+              "GUI の部品のパッケージが無い" =
+                !(homeLib.any (n: homeLib.any (pre: homeLib.hasPrefix pre n) guiPrefixes) names);
+              "strata.host.requires が空" = h.config.strata.host.requires == [ ];
+            };
+        };
+        desktop-hyprland = {
+          modules = [ inputs.self.homeModules.desktop-hyprland ];
+          expect = h: {
+            "Hyprland が有効" = h.config.strata.hyprland.enable;
+            "strata.host.requires が hyprland だけ" = h.config.strata.host.requires == [ "hyprland" ];
+            "端末の既定が kitty" = h.config.home.sessionVariables.TERMINAL == "kitty";
+          };
+        };
+      };
+      failedNames = expect: homeLib.attrNames (homeLib.filterAttrs (_: ok: !ok) expect);
+      profileChecks =
+        homeLib.mapAttrs' (
+          name: p:
+          let
+            c = (mkHostWith p.modules { }).nixosConfigurations.alice-box.config;
+            failed = failedNames (p.expect c);
+          in
+          homeLib.nameValuePair "profile-nixos-${name}" (
+            if failed == [ ] then
+              evalCheck "profile-nixos-${name}" (drvOf c.system.build.toplevel)
+            else
+              throw "NixOS の組 ${name} の検査が落ちた: ${homeLib.concatStringsSep ", " failed}"
+          )
+        ) nixosProfiles
+        // homeLib.mapAttrs' (
+          name: p:
+          let
+            h = mkFeatureHome { imports = p.modules; };
+            failed = failedNames (p.expect h);
+          in
+          homeLib.nameValuePair "profile-home-${name}" (
+            if failed == [ ] then
+              evalCheck "profile-home-${name}" (drvOf h.activationPackage)
+            else
+              throw "home の組 ${name} の検査が落ちた: ${homeLib.concatStringsSep ", " failed}"
+          )
+        ) homeProfiles;
     in
     {
       # 自分の flake が呼ぶ組み立ての関数 mkHome・mkHost (core/lib.nix) と、外の中身が使うログイン画面の項目の関数 mkSessionEntry (core/session-entry.nix)
@@ -247,25 +383,40 @@
           ];
         };
         core = ./core/nixos;
-        base = ./features/base/nixos;
+        nix-defaults = ./features/nix-defaults/nixos.nix;
+        cli-tools = ./features/cli-tools/nixos.nix;
+        locale-ja = ./features/locale-ja/nixos.nix;
+        network-manager = ./features/network-manager/nixos.nix;
+        firefox = ./features/firefox/nixos.nix;
         audio = ./features/audio/nixos.nix;
         fcitx5 = ./features/fcitx5/nixos.nix;
         fonts = ./features/fonts/nixos.nix;
         gnome = ./features/gnome/nixos.nix;
         hyprland = ./features/hyprland/nixos.nix;
         wireshark = ./features/wireshark/nixos.nix;
-        # 標準の役割 (profiles/workstation)。名前・値を受け取らない素のモジュール。lib.mkHost を使わない人も import できる
-        profile-workstation = {
+        # 用途の組 (profiles/nixos)。部品を全部読み、有効にする部品を mkDefault で並べるだけの素のモジュール。
+        # 名前・値は受け取らない (lib.mkHost を使わない人も import できる)。利用者は上に `strata.<部品>.enable = true/false` を足せる
+        minimal = {
           imports = [
             inputs.self.nixosModules.default
-            ./profiles/workstation/nixos.nix
+            ./profiles/nixos/minimal.nix
+          ];
+        };
+        desktop-gnome = {
+          imports = [
+            inputs.self.nixosModules.default
+            ./profiles/nixos/desktop-gnome.nix
           ];
         };
         # 基盤から上位へ。core を先頭に置くことで、リスト型オプションで core の値が先頭に来る。
         default = {
           imports = [
             inputs.self.nixosModules.core
-            inputs.self.nixosModules.base
+            inputs.self.nixosModules.nix-defaults
+            inputs.self.nixosModules.cli-tools
+            inputs.self.nixosModules.locale-ja
+            inputs.self.nixosModules.network-manager
+            inputs.self.nixosModules.firefox
             inputs.self.nixosModules.secure-boot-shim
             inputs.self.nixosModules.audio
             inputs.self.nixosModules.fcitx5
@@ -299,29 +450,29 @@
 
           # core と全部の機能を読む。読んだだけでは何も有効にならない (strata.<機能>.enable で有効にする)。
           # nixosModules.default と対。一覧は上の features から作り、手で二重に持たない
-          # (読む順は名前の順で、core は git と hyprland の間。順で変わるのは home.packages の並びだけだが、
-          # 並びが変わると生成物の drvPath が変わるので、core を移す前 (features/host-os) の位置に合わせてある)。
-          default =
-            let
-              names = builtins.attrNames features;
-              pick = pred: map (n: features.${n}) (builtins.filter pred names);
-            in
-            {
-              imports = pick (n: n < "hyprland") ++ [ ./core/home ] ++ pick (n: n >= "hyprland");
-            };
+          default = {
+            imports = [ ./core/home ] ++ builtins.attrValues features;
+          };
 
-          # 標準の役割 (profiles/workstation)。名前・値を受け取らない素のモジュール。lib.mkHome を使わない人も import できる
-          # (user 名・homeDirectory・stateVersion・git の名前とメールは自分で足す)。
-          profile-workstation = {
+          # 用途の組 (profiles/home)。部品を全部読み、有効にする部品を mkDefault で並べるだけの素のモジュール。
+          # 名前・値は受け取らない (lib.mkHome を使わない人も import できる。user 名・homeDirectory・stateVersion・git の名前とメールは自分で足す)。
+          # 利用者は上に `strata.<部品>.enable = true/false` を足せる
+          cli = {
             imports = [
               inputs.self.homeModules.default
-              ./profiles/workstation/home.nix
+              ./profiles/home/cli.nix
+            ];
+          };
+          desktop-hyprland = {
+            imports = [
+              inputs.self.homeModules.default
+              ./profiles/home/desktop-hyprland.nix
             ];
           };
         };
 
       # ------------------------------------------------------------------
-      # 標準の機械 (profiles/workstation)。名前は先頭の username・hostname。
+      # 見本の機械 (組 desktop-gnome + cli + desktop-hyprland)。名前は先頭の username・hostname。
       # nixosConfigurations.<hostname>・homeConfigurations.{nixos,genericLinux}・apps.switch は lib.mkHost (machine。home なし) と lib.mkHome (machineHome) が返す。
       # ------------------------------------------------------------------
       nixosConfigurations = machine.nixosConfigurations // {
@@ -377,9 +528,12 @@
       };
 
       # VM の試験 (重いので nix flake check では走らせない。打ち方は README の「試験」)
-      packages.${system}.test-nixos-session = import ./tests/nixos-session.nix { inherit inputs pkgs; };
+      packages.${system} = {
+        test-nixos-session = import ./tests/nixos-session.nix { inherit inputs pkgs; };
+        test-nixos-minimal = import ./tests/nixos-minimal.nix { inherit inputs pkgs; };
+      };
 
-      checks.${system} = {
+      checks.${system} = profileChecks // {
         # toplevel の評価だけを確かめる (ビルドはしない)。
         # drvPath の文字列から依存の記録を外し、評価した結果だけを強制する。
         eval-host =
@@ -425,7 +579,7 @@
               username = "alice";
               stateVersion = "26.05";
               modules = [
-                inputs.self.homeModules.profile-workstation
+                inputs.self.homeModules.cli
                 {
                   programs.git.settings.user = {
                     name = "Alice";
@@ -528,9 +682,9 @@
           in
           if
             host { }
-            && !(host { profile = "workstation"; })
+            && !(host { profile = "desktop-gnome"; })
             && home { }
-            && !(home { profile = "workstation"; })
+            && !(home { profile = "cli"; })
             && !(home {
               git = {
                 name = "Alice";
@@ -586,9 +740,9 @@
                     self = inputs.self;
                     inherit username;
                     stateVersion = "26.05";
-                    # git の CHANGE-ME の検査は features/git/home.nix の assertion (profile-workstation が git を有効にする)
+                    # git の CHANGE-ME の検査は features/git/home.nix の assertion (組 cli が git を有効にする)
                     modules = [
-                      inputs.self.homeModules.profile-workstation
+                      inputs.self.homeModules.cli
                       {
                         programs.git.settings.user = {
                           name = gitName;
@@ -632,7 +786,7 @@
             echo ${drvPath} > $out
           '';
 
-        # ログイン画面の項目 (NixOS の sessionPackages) が strata-hyprland を提供し、版を持たない。
+        # ログイン画面の項目 (NixOS の sessionPackages) が strata-hyprland を提供し、版を持たない。既定のセッションは gnome のまま。
         # 項目の Exec は起動役の絶対パス1つだけ (引用符・空白があると GDM が黙って既定のセッションに落ちる)。
         # 起動役は home の現在の世代の strata-hyprland-session を起動するだけで、中身に store のパスを含まない
         # (含むと、home の更新に OS の側が追従する必要が出る)。core/session-entry.nix
@@ -645,8 +799,8 @@
           in
           if pkgsWith == [ ] then
             throw "${hostname} の displayManager.sessionPackages に strata-hyprland が無い"
-          else if cfg.services.displayManager.defaultSession != "strata-hyprland" then
-            throw "${hostname} の defaultSession が strata-hyprland でない"
+          else if cfg.services.displayManager.defaultSession != "gnome" then
+            throw "${hostname} の defaultSession が gnome でない (組 desktop-gnome の既定。Hyprland の項目を足しても変わらない)"
           else
             pkgs.runCommand "hyprland-session-entry" { } ''
               f=${homeLib.head pkgsWith}/share/wayland-sessions/strata-hyprland.desktop
@@ -980,7 +1134,7 @@
           homeLib.genAttrs featureNames (n: evalHome { strata.${n}.enable = true; })
         );
 
-        # 標準の機械の home (profiles/workstation) で機能を1つ切っても評価でき、その機能のパッケージが無い。
+        # 見本の機械の home で機能を1つ切っても評価でき、その機能のパッケージが無い。
         feature-profile-hyprland-off =
           let
             h = machineHome.homeConfigurations.nixos.extendModules {
