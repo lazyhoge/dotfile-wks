@@ -323,6 +323,13 @@
           };
         };
       };
+      # 組が提供するものの一覧 (docs/provided.md) の文。評価から作る (docs/provided.nix)。検査 provided-up-to-date と nix run .#gen-provided が使う
+      providedText = import ./docs/provided.nix {
+        lib = homeLib;
+        inherit (inputs.self) nixosModules homeModules;
+        inherit mkHostWith mkFeatureHome;
+      };
+      providedFile = pkgs.writeText "provided.md" providedText;
       failedNames = expect: homeLib.attrNames (homeLib.filterAttrs (_: ok: !ok) expect);
       profileChecks =
         homeLib.mapAttrs' (
@@ -495,6 +502,25 @@
                   zenity
                 ];
                 text = ''exec bash ${./tests/session/verify.sh} "$@"'';
+              }
+            );
+          };
+          # docs/provided.md (組が提供するものの一覧) を、評価から作り直して書き出す。repo の木の中 (または STRATA_REPO) で打つ。
+          # 古いと検査 provided-up-to-date が落ちる
+          gen-provided = {
+            type = "app";
+            program = pkgs.lib.getExe (
+              pkgs.writeShellApplication {
+                name = "strata-gen-provided";
+                text = ''
+                  repo="''${STRATA_REPO:-$PWD}"
+                  if [ ! -d "$repo/docs" ]; then
+                    echo "docs/ が無い ($repo)。strata の木の中で打つか、STRATA_REPO=<path> を付ける" >&2
+                    exit 1
+                  fi
+                  install -m 0644 ${providedFile} "$repo/docs/provided.md"
+                  echo "strata-gen-provided: $repo/docs/provided.md に書いた" >&2
+                '';
               }
             );
           };
@@ -819,6 +845,22 @@
               fi
               grep -q 'current-home/home-path/bin/strata-hyprland-session' "$launcher"
               grep -q '^DesktopNames=Hyprland$' "$f"
+              # 起動役を偽の HOME で走らせる。(a) 入口が無いとき: 理由と直し方を標準エラーに出し、0 でない値で終わる。(b) 入口が在るとき: それを exec する
+              fakehome=$TMPDIR/fakehome
+              mkdir -p "$fakehome"
+              if HOME="$fakehome" "$launcher" 2> entry.err; then
+                echo "入口が無いのに起動役が 0 で終わった" >&2; exit 1
+              fi
+              grep -q 'strata: このユーザの home に Hyprland (strata) の入口が無い' entry.err
+              grep -q "$fakehome/.local/state/home-manager/gcroots/current-home/home-path/bin/strata-hyprland-session" entry.err
+              grep -q 'nix run .#switch' entry.err
+              bindir=$fakehome/.local/state/home-manager/gcroots/current-home/home-path/bin
+              mkdir -p "$bindir"
+              printf '#!%s\necho entry-ran "$@"\n' ${pkgs.runtimeShell} > "$bindir/strata-hyprland-session"
+              # 実行権が無い入口は、無いのと同じ扱い
+              if HOME="$fakehome" "$launcher" 2>/dev/null; then echo "実行権の無い入口で 0 になった" >&2; exit 1; fi
+              chmod +x "$bindir/strata-hyprland-session"
+              test "$(HOME="$fakehome" "$launcher")" = "entry-ran"
               cp "$f" $out
             '';
 
@@ -844,7 +886,9 @@
               # 項目の Exec は、置いた起動役の絶対パスそのもの (引用符・空白なし)
               test "$(sed -n 's/^Exec=//p' "$entry")" = "$launcher"
               if grep -q /nix/store "$entry" "$launcher"; then echo "項目か起動役が store のパスを含む" >&2; exit 1; fi
-              test "$(jq -r '.contract' "$STRATA_HOST_STAMP")" = 1
+              test "$(jq -r '.contract' "$STRATA_HOST_STAMP")" = 2
+              # NixOS 以外は OS の nixpkgs が無いので、印に nixpkgs を載せない
+              test "$(jq -r 'has("nixpkgs")' "$STRATA_HOST_STAMP")" = false
               test "$(jq -r '.features | join(",")' "$STRATA_HOST_STAMP")" = hyprland
               sha256sum "$entry" "$launcher" "$STRATA_HOST_STAMP" > first.sum
               "$script"
@@ -869,9 +913,15 @@
               );
             on = features { };
             off = features { strata.hyprland.enable = false; };
+            nixosConfig = (mkHostAlice { }).nixosConfigurations.alice-box.config;
           in
           if
             on.contract == hostContract.version
+            && hostContract.version == 2
+            # 版 2: OS の nixpkgs の版が載る (release は lib.trivial.release と同じ)
+            && on.nixpkgs.release == nixosConfig.system.nixos.release
+            && on.nixpkgs.release == homeLib.trivial.release
+            && on.nixpkgs.version == nixosConfig.system.nixos.version
             && homeLib.elem "hyprland" on.features
             && !(homeLib.elem "hyprland" off.features)
           then
@@ -892,9 +942,28 @@
               hostContract.mkStampCheck {
                 inherit pkgs strict requirements;
                 fix = "直し方 $f";
+                release = pkgs.lib.trivial.release;
               };
             enough = pkgs.writeText "enough.json" (hostContract.stampText [ "hyprland" ]);
             lacking = pkgs.writeText "lacking.json" (hostContract.stampText [ ]);
+            # 版 1 の印 (古い OS の印を新しい home が読む場面)
+            v1Stamp = pkgs.writeText "v1.json" (
+              builtins.toJSON {
+                contract = 1;
+                features = [ "hyprland" ];
+              }
+            );
+            nixpkgsStamp =
+              release:
+              pkgs.writeText "nixpkgs-${release}.json" (
+                hostContract.mkStampText {
+                  features = [ "hyprland" ];
+                  nixpkgs = {
+                    inherit release;
+                    version = "${release}.20000101.0000000";
+                  };
+                }
+              );
             otherVersion = pkgs.writeText "other.json" (
               builtins.toJSON {
                 contract = hostContract.version + 1;
@@ -925,6 +994,20 @@
             ok ${homeLib.getExe (run false)} ${enough}
             ok ${homeLib.getExe (run true)} ${enough}
             ok ${homeLib.getExe (run false)} ${nixosStamp { }}
+            # (a) 版 1 の印を読める (nixpkgs の情報なしとして扱う)
+            ok ${homeLib.getExe (run false)} ${v1Stamp}
+            ok ${homeLib.getExe (run true)} ${v1Stamp}
+            # (d) release が同じなら何も出ない。(e) nixpkgs の無い版 2 の印 (NixOS 以外。enough) も何も出ない (上)
+            ok ${homeLib.getExe (run false)} ${nixpkgsStamp pkgs.lib.trivial.release}
+            ok ${homeLib.getExe (run true)} ${nixpkgsStamp pkgs.lib.trivial.release}
+            # (b) release が違うと、両方の版と直し方を出して 0。(c) strict なら 1
+            warn_nixpkgs() {
+              msg="$(STRATA_HOST_STAMP="$2" "$1" 2>&1)" || { echo "警告だけのはずが非 0 ($2)" >&2; exit 1; }
+              case "$msg" in *"nixpkgs の版が離れている"*"OS = 00.01"*"この home = ${pkgs.lib.trivial.release}"*"nix flake update strata"*) ;; *) echo "nixpkgs の警告が出ていない ($2): $msg" >&2; exit 1 ;; esac
+              case "$msg" in *"直し方 hyprland"*) echo "機能は足りているのに機能の警告が出た: $msg" >&2; exit 1 ;; esac
+            }
+            warn_nixpkgs ${homeLib.getExe (run false)} ${nixpkgsStamp "00.01"}
+            fail ${homeLib.getExe (run true)} ${nixpkgsStamp "00.01"}
             warn ${homeLib.getExe (run false)} ${lacking}
             warn ${homeLib.getExe (run false)} /nonexistent/host.json
             warn ${homeLib.getExe (run false)} ${otherVersion}
@@ -946,6 +1029,23 @@
             [ -z "$msg" ]
             touch $out
           '';
+
+        # 組が提供するもの (docs/provided.md) が、評価から作った文と同じ。違えば差分と直し方を出して落とす。
+        # 文は docs/provided.nix が評価から作る (パッケージの名前の増減だけを見る。版は入れない)。
+        provided-up-to-date =
+          pkgs.runCommand "provided-up-to-date"
+            {
+              nativeBuildInputs = [ pkgs.diffutils ];
+            }
+            ''
+              if ! diff -u ${./docs/provided.md} ${providedFile} > provided.diff; then
+                echo "docs/provided.md が、評価から作った文と違う (左: repo、右: 評価)" >&2
+                cat provided.diff >&2
+                echo "nix run .#gen-provided を打って、docs/provided.md を作り直す" >&2
+                exit 1
+              fi
+              touch $out
+            '';
 
         # 仕組み (core/) は中身の名前を知らない: core/ だけを store に写した木から lib.nix を読み、mkHost・mkHome が評価できる。
         # features/・profiles/ を import していれば、写した木に無いので評価が落ちる。

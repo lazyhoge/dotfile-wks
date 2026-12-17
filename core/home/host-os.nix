@@ -27,6 +27,8 @@ let
     inherit pkgs;
     requirements = config.strata.host.requires;
     strict = config.strata.strictHostCheck;
+    # この home の nixpkgs の release。印の nixpkgs.release と違えば知らせる
+    release = lib.trivial.release;
     fix =
       if cfg == "nixos" then
         "機械の flake で strata.$f.enable = true にして NixOS を当てる (共有の機械なら管理者に頼む)"

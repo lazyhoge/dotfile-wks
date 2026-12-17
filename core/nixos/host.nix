@@ -21,5 +21,12 @@ in
     '';
   };
 
-  config.environment.etc."strata/host.json".text = contract.stampText provided;
+  # 印の版 2: この OS の nixpkgs の版 (release と version) を載せる。home を当てるとき、release が離れていたら知らせる (core/contract.nix)
+  config.environment.etc."strata/host.json".text = contract.mkStampText {
+    features = provided;
+    nixpkgs = {
+      release = config.system.nixos.release;
+      version = config.system.nixos.version;
+    };
+  };
 }

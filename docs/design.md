@@ -117,6 +117,8 @@ root でしか用意できないものだけが約束として残ります。今
 | --- | --- | --- |
 | 適用 | home の activation が、OS の側の印 (`/etc/strata/host.json`) を読む | 警告と直し方を出す。`strata.strictHostCheck = true` で失敗にできる |
 
+- 印は版 2 です。版 1 の `contract`・`features` に、NixOS の側だけが `nixpkgs = { release; version; }` (OS の nixpkgs の版。例: `26.05`・`26.05.20261211.d80303f`) を足します。NixOS 以外 (`strata-setup-host` が置く印) は OS の nixpkgs が無いので `nixpkgs` を載せません (版は 2)。OS と home は別々に更新されるので、**読む側 (適用の時点の検査) は版 1 も版 2 も読みます**。版 1 は「nixpkgs の情報なし」として扱い、知らない版 (3 以上) は「contract が合わない」です
+- nixpkgs の版の検査: 印に `nixpkgs.release` があり、home の nixpkgs の release (`lib.trivial.release`) と違うとき、両方の版と直し方 (機械の flake とユーザの flake の strata をそれぞれ `nix flake update strata` で揃える) を出します。既定は警告だけで、`strata.strictHostCheck = true` なら止めます。理由: Hyprland は home の版、GPU のドライバは OS の版を使うので、離れると描画が壊れうるからです。**見るのは release だけです。同じ release の中の離れ (例: 同じ `26.05` で日付が違う) は見ません**。同じ release で nixpkgs が離れる害は、今は確かめていません
 - 適用の時点の既定が警告なのは、共有の機械で、root を持たない利用者が自分の home を当てられなくなるのを避けるためです
 - 捨てた案: 実物を調べる (常駐が動いているか、ファイルが在るか)。土台ごとに調べ方が変わり、検査のコードが増えます。印は「供給する側が用意したと言っているもの」の一覧で、どの土台でも同じ形です
 
@@ -126,7 +128,17 @@ root でしか用意できないものだけが約束として残ります。今
 Hyprland の版・環境変数・portal は、home の世代が決めます。
 
 - 理由: OS と home が別の lock を持つと、項目が指す Hyprland と home の設定の版がずれます。項目が版を持たなければ、ずれが効きません。NixOS と Ubuntu でも同じ形になります
+- 項目を選んだのに、そのユーザの home に入口 (`strata-<名前>-session`) が無いとき、起動役は理由と直し方 (ユーザの flake に、この項目に対応する中身を足して `nix run .#switch` を打つ。それまでは別のセッションを選ぶ) を標準エラーに出して 1 で終わります。ログイン画面から起動されたときは、ユーザの journal に入ります。以前は何も言わずにログイン画面に戻りました。入口が在るときは、今までどおり exec します。検査 `hyprland-session-entry` が、偽の HOME で両方を確かめます
 - `Exec` に引用符や空白を入れてはいけません。GDM は引用符のある `Exec` を起動できず、エラーを出さずに既定のセッションへ落ちます (Ubuntu 24.04 の VM で確かめた事実。GDM の中の理由は確かめていません)
+
+### 組が提供するものの一覧は、評価から作る
+
+組 (`profiles/`) が何を提供するか (有効になる部品・足されるパッケージの名前・OS の側の主な設定・足し算で選ぶ部品) は [`docs/provided.md`](provided.md) にあります。これは [`docs/provided.nix`](provided.nix) が評価から作り、`nix run .#gen-provided` で書き出します。検査 `provided-up-to-date` が、repo の `docs/provided.md` と評価から作った文が同じかを見て、違えば差分と直し方を出して落とします。
+
+- 理由: 手で書くと、標準環境に何かが足されたときにずれます。評価から作れば、ずれを検査で止められます (誤りを人の目で見つけることを担保にしない)
+- 版 (パッケージのバージョン・store のハッシュ) は入れません。nixpkgs を更新するたびに検査が落ちないよう、名前の増減だけを見ます。名前の増減は、組の中身が変わったことなので、一覧を直す価値があります
+- 評価は `strata.hostOs = "nixos"` で作ります (NixOS の機械に載せる home を見せるため)。OS の側のパッケージは、core だけの機械 (何も足さない) との差です
+- 捨てた案: 手で書く (ずれる)。検査なしで生成だけする (古いのに気づけない)
 
 ### D6 NixOS 以外の root の作業は1コマンド
 
@@ -186,6 +198,7 @@ NixOS のユーザの D-Bus (dbus-broker) は、起動の登録の置き場を�
 
 ## 既知の制約
 
+- OS と home の nixpkgs の版が離れる件 (D4): 検知するのは release (例: `26.05`) の違いだけです。同じ release の中の離れ (別の日付の lock) は見ません。検知しても既定は警告だけで、止めるのは `strata.strictHostCheck = true` のときです。印が版 1 の OS (古い OS) は、nixpkgs の情報が無いので検査できません
 - NixOS 以外の GPU の設定は、Nix の版つきのパスを指します。ドライバの版が変わる更新のあとは、`sudo strata-setup-host` の打ち直しが要ることがあります
 - 日本語入力は、GNOME のセッションは OS の側の ibus + mozc、Hyprland のセッションは home の側の fcitx5 + mozc と、セッションごとに分けています。OS の側が出す ibus の環境変数は、Hyprland の入口が、そのセッションの中だけ付け替えます (NixOS の側の `strata.fcitx5` を有効にすると全セッションが fcitx5 になります)。systemd のユーザの環境には入口が反映しますが、D-Bus の activation 環境の ibus の値は付け替えません (Hyprland から起動しない経路には届く場合があります)
 - Ubuntu の GNOME のセッションは Ubuntu の ibus を使い、home の側の fcitx5 は起動しません (`NotShowIn=GNOME`)。Ubuntu の GNOME で mozc を入力ソースに入れるのは利用者の側です

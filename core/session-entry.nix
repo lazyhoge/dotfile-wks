@@ -23,10 +23,17 @@ rec {
   launcherName = "strata-${name}-launch";
 
   # 起動役の中身。固定の文で、store のパスを含まない (NixOS 以外では /usr/local/libexec に写す)
+  # home に入口が無いとき (ログイン画面で項目を選んだが、そのユーザの home に対応する中身が無い) は、黙って
+  # ログイン画面に戻さず、理由と直し方を標準エラー (ログイン画面から起動されるとユーザの journal に入る) に出して 1 で終わる。
   launcherText = ''
     #!/bin/sh
     # strata: ユーザの home-manager の現在の世代の ${builtins.head desktopNames} を起動する (版は home の世代が決める)
-    exec "$HOME/.local/state/home-manager/gcroots/current-home/home-path/bin/strata-${name}-session"
+    entry="$HOME/.local/state/home-manager/gcroots/current-home/home-path/bin/strata-${name}-session"
+    if [ ! -f "$entry" ] || [ ! -x "$entry" ]; then
+      printf 'strata: このユーザの home に %s の入口が無い (%s)。ユーザの flake に、この項目に対応する中身を足して nix run .#switch を打つ。それまでは、ログイン画面で別のセッションを選ぶ\n' ${pkgs.lib.escapeShellArg displayName} "$entry" >&2
+      exit 1
+    fi
+    exec "$entry"
   '';
 
   # 項目の中身。launcherPath は起動役の絶対パス

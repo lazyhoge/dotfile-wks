@@ -5,6 +5,13 @@
 
 ## 未リリース
 
+### 変えたもの (層の間の食い違いの検知。docs/design.md の D4・D5)
+
+- 印 (`/etc/strata/host.json`) は版 2 になりました。NixOS の側の印に `nixpkgs = { release; version; }` が増えます (NixOS 以外の印は載せず、版 2 のままです)。適用の時点の検査は版 1 も版 2 も読みます。知らない版 (3 以上) は今までどおり「contract が合わない」です
+- 印に `nixpkgs.release` があり、home の nixpkgs の release と違うと、適用の時点の検査が両方の版と直し方を出します (既定は警告だけ。`strata.strictHostCheck = true` なら止める)。見るのは release だけで、同じ release の中の離れは見ません
+- ログイン画面の起動役 (`strata-<名前>-launch`) は、home に入口が無いとき、理由と直し方を標準エラーに出して 1 で終わります (以前は黙ってログイン画面に戻りました)。`core/contract.nix` の `stampText` は残り (nixpkgs なしの版 2 の印)、`mkStampText` (nixpkgs つき) と、`mkStampCheck` の `release` 引数が増えました
+- 組が提供するものの一覧 `docs/provided.md` (評価から作る。`nix run .#gen-provided`) と、検査 `provided-up-to-date` を足しました
+
 ### 壊す変更 (中身の分け直し。docs/design.md の D2・D2a)
 
 - `nixosModules.profile-workstation`・`homeModules.profile-workstation` は無くなりました (互換の名前は残していません)。用途の組に分かれました。

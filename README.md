@@ -200,14 +200,15 @@ root でしか用意できないものだけが、OS の側と home の間の約
 | 項目と起動役の置き場 | `services.displayManager.sessionPackages` (起動役は store) | `/usr/local/share/wayland-sessions/strata-hyprland.desktop` と `/usr/local/libexec/strata-hyprland-launch` |
 | 印 | `/etc/strata/host.json` を NixOS が置く (有効な機能から作る) | `strata-setup-host` が置く |
 
-- **印** `/etc/strata/host.json` は `{ "contract": 1, "features": [ "hyprland" ] }` で、OS の側が用意した機能の名前 (名前の順) を並べます。約束の正本は `core/contract.nix` です
+- **印** `/etc/strata/host.json` は `{ "contract": 2, "features": [ "hyprland" ], "nixpkgs": { "release": "26.05", "version": "26.05.20261211.d80303f" } }` で、OS の側が用意した機能の名前 (名前の順) と、NixOS の側だけは OS の nixpkgs の版を並べます (NixOS 以外の印は `nixpkgs` を持たず、版は 2 のままです)。読む側は版 1 の印も読めます。約束の正本は `core/contract.nix` です
 - **名乗る側 (OS)**: 中身が `strata.host.provides.<名前> = true;` と自分で名乗ります (Hyprland は `features/hyprland/nixos.nix` が、有効なときに足す)。仕組み (core) は機能の名前を持ちません
 - **使う側の宣言 (home)**: home の機能は、OS の側の用意が要るとき `strata.host.requires` (内部の option。`listOf str`) に自分の名前を足します (今は hyprland だけ)
 - **適用の時点の検査**: home-manager の適用 (`nix run .#switch`) の最初に、印を読んで `strata.host.requires` が全部在るかを見ます。足りなければ、何が足りないかと直し方を出します。
   既定は警告だけで適用は続けます (共有の機械で、root を持たないユーザが自分の home を当てられなくなるのを避けるため)。`strata.strictHostCheck = true` で失敗にします。
   印の場所は環境変数 `STRATA_HOST_STAMP` で差し替えられます (試験用)
+- **nixpkgs の版の検査**: 印に `nixpkgs.release` があり、home の nixpkgs の release と違うと、両方の版と直し方 (機械の flake とユーザの flake の strata をそれぞれ `nix flake update strata` で揃える) を出します。既定は警告だけで、`strata.strictHostCheck = true` なら止めます。見るのは release だけで、同じ release の中の離れは見ません
 - **機能を足すとき**: 中身が、OS の側 (`strata.host.provides.<名前> = true;`) と home の側 (`strata.host.requires = [ "<名前>" ];` と、NixOS 以外のための `strata.host.provisioners.<名前>` = root で用意する手順のシェルの断片。`$sessions`・`$libexec` が使える) に自分の名前を書きます。`strata.hostOs = "genericLinux"` で、`requires` にあるのに `provisioners` に無い名前があると、評価が止まります (assertion)。`strata-setup-host` は `requires` の名前の順に `provisioners` を流します
-- **ログイン画面の項目**: 中身が NixOS の側で `strata.sessionEntries.<名前> = { displayName; desktopNames; };` と宣言すると、core が `core/session-entry.nix` で項目 (`strata-<名前>.desktop`) と起動役 (`strata-<名前>-launch`) を作ります。外の中身は `lib.mkSessionEntry` で、NixOS 以外の手順に同じ項目を作れます
+- **ログイン画面の項目**: 中身が NixOS の側で `strata.sessionEntries.<名前> = { displayName; desktopNames; };` と宣言すると、core が `core/session-entry.nix` で項目 (`strata-<名前>.desktop`) と起動役 (`strata-<名前>-launch`) を作ります。外の中身は `lib.mkSessionEntry` で、NixOS 以外の手順に同じ項目を作れます。項目を選んだのに、そのユーザの home に入口が無いときは、起動役が理由と直し方をユーザの journal (標準エラー) に出して終わります (黙ってログイン画面に戻りません)
 
 ### ssh と git の署名
 
@@ -241,7 +242,8 @@ nix run ~/.dotfile#switch   # (自分の flake) allowed_signers が鍵から作�
 
 `nix flake check` は、`lib.mkHome`・`lib.mkHost` を別の値 (alice) で呼んだ評価 (`eval-mkhome`・`eval-mkhost-*`。値の反映・Secure Boot の shim を使わない機械・users のグループ・`home.username` が `users` に居ないときの停止・CHANGE-ME の停止) と、部品だけで組んだ `nixosConfigurations.parts-only` と `homeConfigurations.parts-only`
 (`specialArgs` なし、ダミーの hardware と仮のユーザ) の評価を通します。実機では使いません。
-層の間の約束も試験します (`nixos-host-stamp`・`host-stamp-check`・`setup-host`・`hyprland-session-entry`・`eval-mkhost-rejects-home`・`eval-rejects-removed-args`。印・検査・`strata-setup-host`・ログイン画面の項目・mkHost に home、mkHost・mkHome に消した引数 (`profile`・`git`) を渡したときの停止)。
+層の間の約束も試験します (`nixos-host-stamp`・`host-stamp-check`・`setup-host`・`hyprland-session-entry`・`provided-up-to-date`・`eval-mkhost-rejects-home`・`eval-rejects-removed-args`。印・検査・`strata-setup-host`・ログイン画面の項目・mkHost に home、mkHost・mkHome に消した引数 (`profile`・`git`) を渡したときの停止)。
+`provided-up-to-date` は、組が提供するものの一覧 [docs/provided.md](docs/provided.md) (評価から作る。`nix run .#gen-provided` で書き出す) が古くなっていないかを見ます。組の中身を変えたら、打ち直します。
 仕組みと中身の境は `core-alone` (`core/` だけを写した木から `lib.nix` を読み、mkHost・mkHome が評価でき、core だけの home に部品のパッケージが無く、core の option が決めた一覧と一致する) と、`contract-open` (外の中身が `provides`・`requires`・`provisioners`・`sessionEntries` で自分を名乗れる) が守ります。
 
 ## 中身の選び方
@@ -291,9 +293,11 @@ modules = [
 
 CLI だけの機械は、機械の flake を `strata.nixosModules.minimal`、ユーザの flake を `strata.homeModules.cli` にします。
 
+組が何を提供するか (有効になる部品・足されるパッケージ・主な設定・足し算で選ぶ部品) は [docs/provided.md](docs/provided.md) にあります。
+
 組を足すときは、`profiles/<nixos|home>/<名前>.nix` を作り、`flake.nix` の `nixosModules`・`homeModules` に出し、組ごとの検査の表 (`flake.nix` の `nixosProfiles`・`homeProfiles`) に行を足します。
 
-## 外の中身を載せる
+
 
 仕組みは中身の名前を知らないので、strata の組・部品でなくても載せられます。別の repo (会社・自宅・個人) のモジュールを、自分の flake の input に足して `modules` に渡します。
 
@@ -370,6 +374,7 @@ templates/host/                            機械の flake のひな形 (flake.n
 profiles/nixos/・profiles/home/            用途の組 (minimal・desktop-gnome / cli・desktop-hyprland)。有効にする部品を mkDefault で並べるだけの素のモジュール。名前・hardware・shim は mkHome・mkHost の側、git の名前とメールは modules に書く
 features/<機能>/                           機能ごとの部品 (中身)。nixos.nix・home.nix・shared.nix (NixOS と home-manager が同じ値を読む定義)
 docs/design.md                             設計 (決定と理由・捨てた案・名前の規則・試験の層)
+docs/provided.md                           組が提供するものの一覧 (評価から作る。docs/provided.nix が文を作り、nix run .#gen-provided で書き出す。検査 provided-up-to-date が古さを見る)
 CHANGELOG.md                               変更履歴 (壊す変更)
 tests/fixtures/hardware-configuration.nix  flake.nix の評価用の機械が使う仮の hardware
 tests/session/verify.sh                    ログインした Hyprland のセッションを項目ごとに判定する (apps.verify-session。2つの VM の試験と実機が共有)
@@ -695,6 +700,7 @@ Debian・Fedora なども試す、CI に載せるといった広がりが要る�
 
 ```sh
 nix flake check                          # NixOS と home-manager の評価、mkHome・mkHost の評価、gitleaks
+nix run .#gen-provided                  # docs/provided.md を評価から作り直す (組の中身を変えたとき)
 ```
 
 ## ライセンス
