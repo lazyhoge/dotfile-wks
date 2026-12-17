@@ -50,13 +50,20 @@ jobs:
           /usr/bin/dbus-run-session -- nix run .#switch -- -b backup 2>&1 | tee switch.log
           grep -q 'ホストの OS = genericLinux' switch.log
 
-          # OS の側の印 (/etc/strata/host.json) が無い runner なので、警告が出て、適用は通る (既定は警告だけ)
-          grep -q 'OS の側の印が無い' switch.log
-          grep -q 'sudo strata-setup-host' switch.log
+          # ひな形の既定 (cli だけ) は OS の側に何も求めないので、印の警告は出ない
+          if grep -q 'OS の側の印が無い' switch.log; then echo "cli だけの home で、印の警告が出た" >&2; exit 1; fi
 
           # 当たった結果を確かめる
           test "$(git config --global user.name)" = "CI"
           test -e "$HOME/.local/state/nix/profiles/home-manager"
+
+          # desktop-hyprland を足して当て直す (tests/ubuntu-vm/run.sh と同じ書き換え)。
+          # OS の側の印 (/etc/strata/host.json) が無い runner なので、警告が出て、適用は通る (既定は警告だけ)
+          sed -i -e 's/^\( *\)inputs.strata.homeModules.cli$/\1inputs.strata.homeModules.cli\n\1inputs.strata.homeModules.desktop-hyprland/' flake.nix
+          grep -qE '^[^#]*homeModules.desktop-hyprland' flake.nix
+          /usr/bin/dbus-run-session -- nix run .#switch -- -b backup 2>&1 | tee switch2.log
+          grep -q 'OS の側の印が無い' switch2.log
+          grep -q 'sudo strata-setup-host' switch2.log
       - name: templates.host から flake を作り、NixOS の toplevel の評価までを確かめる
         run: |
           set -euo pipefail
