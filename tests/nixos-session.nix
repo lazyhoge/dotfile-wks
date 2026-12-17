@@ -1,25 +1,30 @@
 # NixOS の VM 試験: 標準の機械 (profiles/workstation) で、ログイン画面から Hyprland に入れる。
 # 打ち方: nix build .#test-nixos-session -L   (重いので nix flake check では走らせない。結果のスクリーンショットは result/ に入る)
 #
-# 機械は lib.mkHost と同じ組み立て (役割 workstation・users に alice (admin)・Secure Boot の shim は切る) に、
+# 機械は lib.mkHost と同じ組み立て (modules に profile-workstation・users に alice (admin)・Secure Boot の shim は切る) に、
 # 試験用の追加 (GDM の自動ログイン・メモリ・画面の装置) を足したもの。
 # home は lib.mkHome の alice の homeConfigurations.nixos を VM に入れ、試験の中で alice として activate してから
 # ログインさせる (単独の home-manager なので NixOS の設定には入らない。VM の Nix DB には無いので additionalPaths で入れる)。
 # 判定の項目は tests/session/verify.sh (Ubuntu の VM の試験と共有)。
 { inputs, pkgs }:
 let
-  inherit (inputs.self) nixosModules lib;
+  inherit (inputs.self) nixosModules homeModules lib;
 
   user = "alice";
   home =
     (lib.mkHome {
       self = inputs.self;
       username = user;
-      git = {
-        name = "Alice";
-        email = "alice@example.invalid";
-      };
       stateVersion = "26.05";
+      modules = [
+        homeModules.profile-workstation
+        {
+          programs.git.settings.user = {
+            name = "Alice";
+            email = "alice@example.invalid";
+          };
+        }
+      ];
     }).homeConfigurations.nixos.activationPackage;
   # alice の機械 (Hyprland) と bob の機械 (GNOME) の共通の組み立て。
   # bob は home-manager を何も当てないユーザ (OS の側だけで日本語が打てることを見る)。
@@ -120,7 +125,7 @@ pkgs.testers.runNixOSTest {
 
       with subtest("ログイン画面を再起動して、自動ログインで Hyprland に入る"):
           # ユーザの systemd (linger) は止めない。home を初めて当てて、ユーザの systemd が動いたまま入る場合を通す
-          # (features/host-os/home.nix の D-Bus の読み直しが無いと、portal の裏方が見つからず判定が落ちる)
+          # (core/home/host-os.nix の D-Bus の読み直しが無いと、portal の裏方が見つからず判定が落ちる)
           machine.succeed("systemctl restart display-manager.service")
           machine.wait_until_succeeds("pgrep -u " + user + " -f '[H]yprland --watchdog'", timeout=300)
           machine.wait_for_file("/run/user/" + uid + "/wayland-1")

@@ -2,10 +2,14 @@
 # NixOS では OS の側の用意を NixOS の設定が持つので、これは入らない (strata.hostOs = genericLinux のときだけ)。
 # することは3つ。何度打っても同じ結果になる。
 #   (a) GPU の初回設定 (home-manager の non-nixos-gpu-setup)
-#   (b) ログイン画面の項目 (/usr/local/share/wayland-sessions/strata-hyprland.desktop) と、
-#       その起動役 (/usr/local/libexec/strata-hyprland-launch) を置く
+#   (b) この home が必要とする機能 (strata.host.requires) の手順 (strata.host.provisioners) を、名前の順に流す。
+#       手順は中身が持つ (例: Hyprland はログイン画面の項目と起動役を置く)。仕組みは機能の名前を知らない
 #   (c) 印 (/etc/strata/host.json) を置く。適用の時点の検査が読む
-# 置く項目は、この home が必要とする機能 (strata.hostRequirements) のものだけ。
+# requires にあるのに provisioners に無い機能があると、genericLinux の評価が止まる (assertion)。
+#
+# 手順で使える変数:
+#   $sessions  ログイン画面の項目の置き先 (既定 /usr/local/share/wayland-sessions)
+#   $libexec   起動役の置き先 (既定 /usr/local/libexec)
 #
 # 試験用の差し替え:
 #   STRATA_SESSIONS_DIR  項目の置き先 (既定 /usr/local/share/wayland-sessions)
@@ -19,24 +23,11 @@
   ...
 }:
 let
-  contract = import ../../lib/host-contract.nix;
-  requirements = config.strata.hostRequirements;
-
-  # 機能ごとの、root で置くもの。contract.features の全部に在ること (無ければ評価が落ちる)
-  sessionEntry = import ../hyprland/session-entry.nix pkgs;
-  provisioners = {
-    # 起動役は中身を写す (store への symlink にしない。home の世代が消えても残るように)。
-    # 項目の Exec は、置いた起動役の絶対パス
-    hyprland = ''
-      install -D -m 0755 ${sessionEntry.launcher}/libexec/${sessionEntry.launcherName} \
-        "$libexec/${sessionEntry.launcherName}"
-      install -d "$sessions"
-      sed "s|@launcher@|$libexec/${sessionEntry.launcherName}|" ${sessionEntry.desktopTemplate} \
-        > "$sessions/${sessionEntry.name}.desktop"
-      chmod 0644 "$sessions/${sessionEntry.name}.desktop"
-    '';
-  };
-  provision = lib.genAttrs contract.features (f: provisioners.${f});
+  contract = import ../contract.nix;
+  # 名前の順 (重複は1つに)
+  requirements = lib.unique (lib.sort lib.lessThan config.strata.host.requires);
+  provisioners = config.strata.host.provisioners;
+  missing = lib.filter (f: !(provisioners ? ${f})) requirements;
 
   stamp = pkgs.writeText "strata-host.json" (contract.stampText requirements);
 
@@ -57,7 +48,7 @@ let
       fi
 
       # (b) ログイン画面の項目
-      ${lib.concatMapStrings (f: provision.${f}) requirements}
+      ${lib.concatMapStrings (f: provisioners.${f} or "") requirements}
       # (c) 印
       install -D -m 0644 ${stamp} "$stamp"
 
@@ -75,6 +66,14 @@ in
 
   config = lib.mkMerge [
     { strata.setupHost = setupHost; }
-    (lib.mkIf (config.strata.hostOs == "genericLinux") { home.packages = [ setupHost ]; })
+    (lib.mkIf (config.strata.hostOs == "genericLinux") {
+      home.packages = [ setupHost ];
+      assertions = [
+        {
+          assertion = missing == [ ];
+          message = "strata.host.requires にあるのに strata.host.provisioners に手順が無い機能がある: ${lib.concatStringsSep " " missing} (genericLinux では strata-setup-host が root で用意する手順が要る。機能の側で strata.host.provisioners.<名前> を書く)";
+        }
+      ];
+    })
   ];
 }

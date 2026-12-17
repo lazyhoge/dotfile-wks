@@ -6,8 +6,9 @@
 #   outputs = inputs: inputs.strata.lib.mkHome { self = inputs.self; ... };
 #   outputs = inputs: inputs.strata.lib.mkHost { self = inputs.self; ... };
 #
-# 役割 (profiles/<名前>) は名前・値を受け取らない素のモジュールで、名前・ホームディレクトリ・git の値・
-# hostName・stateVersion は、ここが小さなモジュールとして足す (specialArgs は使わない)。
+# 仕組み (core/) だけを読む。中身 (features の部品・profiles の組・外の repo のモジュール) の名前は知らず、
+# 呼ぶ側が `modules` にモジュールとして渡す (例: strata.nixosModules.profile-workstation)。
+# 名前・ホームディレクトリ・hostName・stateVersion は、ここが小さなモジュールとして足す (specialArgs は使わない)。
 # nixpkgs・home-manager は strata (この repo) の input を使うので、呼ぶ側の flake は input を strata の1つだけにできる。
 inputs:
 let
@@ -22,38 +23,32 @@ let
     else
       x;
 
-  # 役割の名前から、役割のモジュールを引く。null は役割なし (部品だけを読む)
-  roleModule =
-    layer: profile:
-    if profile == null then
-      inputs.self."${layer}Modules".default
-    else
-      inputs.self."${layer}Modules"."profile-${profile}"
-        or (throw "strata に ${layer} の役割 ${profile} は無い");
-
   mkHome =
     {
       # 呼ぶ側の flake (inputs.self)。`nix run .#switch` が当てる flake を指す
       self,
       username,
-      # { name, email }
-      git,
       # 必須。既定値を持たない (strata の更新で黙って変わらないように)
       stateVersion,
-      # 役割。null なら役割なし (modules で部品を自分で選ぶ)
-      profile ? "workstation",
       homeDirectory ? "/home/${username}",
       system ? "x86_64-linux",
-      # 自分の追加 (ソフト・設定・機能を切る行)
+      # 中身 (部品・組・自分の追加)。何も渡さなければ、strata の部品のパッケージが1つも無い home になる。
+      # 例: [ strata.homeModules.profile-workstation { programs.git.settings.user = { name = …; email = …; }; } ]
       modules ? [ ],
+      # 受け取らない。渡されたら止める (消した引数)
+      profile ? null,
+      git ? null,
     }:
     let
       pkgs = inputs.nixpkgs.legacyPackages.${system};
-      guard = guardUnset "username・git.name・git.email" [
-        username
-        git.name
-        git.email
-      ];
+      guard =
+        x:
+        if profile != null then
+          throw "mkHome は profile を受け取らない。中身は modules に渡す (例: strata.homeModules.profile-workstation)"
+        else if git != null then
+          throw "mkHome は git を受け取らない。modules に `{ programs.git.settings.user = { name = …; email = …; }; }` を書く"
+        else
+          guardUnset "username" [ username ] x;
 
       mkConfig =
         hostOs:
@@ -64,15 +59,16 @@ let
               config.allowUnfree = true;
             };
             modules = [
-              (roleModule "home" profile)
               {
                 strata.hostOs = hostOs;
                 home = { inherit username homeDirectory stateVersion; };
-                # git の名前とメールは利用者が決める (部品には入れない)
-                programs.git.settings.user = { inherit (git) name email; };
               }
             ]
-            ++ modules;
+            ++ modules
+            # 仕組み (core)。modules が homeModules.default を読んでいれば、そちらも同じファイルを読むので重複は除かれる。
+            # home.packages の並びは、そのファイルを最初に見つけた深さで決まる。浅い所 (先頭) に置くと、中身を載せた home の並びが
+            # 変わり、生成物の drvPath が変わる。そのため、わざと2段の入れ子の奥で読む (中身が先に読んでいれば、そちらの位置になる)
+            ++ [ { imports = [ { imports = [ ./home ]; } ]; } ];
           }
         );
 
@@ -130,13 +126,14 @@ let
       stateVersion,
       # この機械にアカウントを作るユーザ。`{ alice = { admin = true; }; bob = { }; }` (admin で wheel)
       users,
-      # 役割。null なら役割なし
-      profile ? "workstation",
       system ? "x86_64-linux",
-      # この機械の値と追加 (Secure Boot の shim・ESP の位置など)
+      # 中身 (部品・組) とこの機械の値と追加 (Secure Boot の shim・ESP の位置など)。
+      # 例: [ strata.nixosModules.profile-workstation { boot.loader.systemd-boot.enable = true; } ]
       modules ? [ ],
       # 受け取らない。渡されたら止める (ユーザの home は、ユーザの flake が lib.mkHome で別に作る)
       home ? null,
+      # 受け取らない。渡されたら止める (消した引数)
+      profile ? null,
     }:
     let
       guard = guardUnset "hostname・users のユーザ名" ([ hostname ] ++ lib.attrNames users);
@@ -144,6 +141,8 @@ let
         x:
         if home != null then
           throw "mkHost は home を受け取らない。ユーザの flake を templates.home で別に作り、lib.mkHome を呼ぶ (README の B)"
+        else if profile != null then
+          throw "mkHost は profile を受け取らない。中身は modules に渡す (例: strata.nixosModules.profile-workstation)"
         else
           guard x;
 
@@ -151,8 +150,8 @@ let
         nixosConfigurations.${hostname} = inputs.nixpkgs.lib.nixosSystem {
           inherit system;
           modules = [
+            ./nixos
             hardware
-            (roleModule "nixos" profile)
             {
               networking.hostName = hostname;
               system.stateVersion = stateVersion;

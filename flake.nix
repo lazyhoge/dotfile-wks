@@ -32,8 +32,9 @@
         stateVersion = "26.05";
         hardware = ./tests/fixtures/hardware-configuration.nix;
         users.${username}.admin = true;
-        # この機械の値 (Secure Boot の shim と ESP の位置) は、役割 (profiles/workstation) ではなく機械の側に書く
+        # 中身 (profiles/workstation) は modules に渡す。この機械の値 (Secure Boot の shim と ESP の位置) は、中身ではなく機械の側に書く
         modules = [
+          inputs.self.nixosModules.profile-workstation
           {
             strata.secureBootShim = {
               enable = true;
@@ -50,10 +51,16 @@
         self = inputs.self;
         inherit username system;
         stateVersion = "26.05";
-        git = {
-          name = "Example User";
-          email = "user@example.invalid";
-        };
+        # 中身 (profiles/workstation) と、git の名前とメール (利用者が決める) は modules に渡す
+        modules = [
+          inputs.self.homeModules.profile-workstation
+          {
+            programs.git.settings.user = {
+              name = "Example User";
+              email = "user@example.invalid";
+            };
+          }
+        ];
       };
 
       # 利用者の立場の試験。部品だけで組み、specialArgs を渡さない。実機では使わない。
@@ -144,6 +151,13 @@
               };
               strata.hostOs = "genericLinux";
             }
+            # strata.git.enable の検査 (名前とメールが要る) のための値
+            {
+              programs.git.settings.user = {
+                name = "Example User";
+                email = "user@example.invalid";
+              };
+            }
             extra
           ];
         };
@@ -172,7 +186,7 @@
       hasFeaturePackage =
         names: homeLib.filter (n: homeLib.any (pre: homeLib.hasPrefix pre n) featurePackagePrefixes) names;
       drvOf = x: builtins.unsafeDiscardStringContext x.drvPath;
-      hostContract = import ./lib/host-contract.nix;
+      hostContract = import ./core/contract.nix;
       # Secure Boot の shim を使わない機械の評価に要る最小のブートローダ (grub の assertion を避ける)
       bootloaderForEval = {
         boot.loader.systemd-boot.enable = true;
@@ -191,6 +205,7 @@
             bob = { };
           };
           modules = [
+            inputs.self.nixosModules.profile-workstation
             bootloaderForEval
             extra
           ];
@@ -202,8 +217,10 @@
         '';
     in
     {
-      # 自分の flake が呼ぶ組み立ての関数 mkHome・mkHost (lib/default.nix)
-      lib = import ./lib inputs;
+      # 自分の flake が呼ぶ組み立ての関数 mkHome・mkHost (core/lib.nix) と、外の中身が使うログイン画面の項目の関数 mkSessionEntry (core/session-entry.nix)
+      lib = import ./core/lib.nix inputs // {
+        mkSessionEntry = import ./core/session-entry.nix;
+      };
 
       templates = {
         home = {
@@ -218,7 +235,8 @@
       };
 
       # ------------------------------------------------------------------
-      # 部品 (他の人が import して使う)。利用者の specialArgs には頼らない。
+      # 仕組み (core) と部品 (features) と組 (profiles)。他の人が import して使う。利用者の specialArgs には頼らない。
+      # core は仕組みで、中身の名前を知らない (検査 core-alone で守る)。mkHost・mkHome は core を自分で読み、中身は modules で受ける。
       # ------------------------------------------------------------------
       nixosModules = {
         # lanzaboote のモジュールをこの flake の input から一緒に import する包み
@@ -228,7 +246,8 @@
             ./features/secure-boot-shim/nixos.nix
           ];
         };
-        core = ./features/core/nixos;
+        core = ./core/nixos;
+        base = ./features/base/nixos;
         audio = ./features/audio/nixos.nix;
         fcitx5 = ./features/fcitx5/nixos.nix;
         fonts = ./features/fonts/nixos.nix;
@@ -246,6 +265,7 @@
         default = {
           imports = [
             inputs.self.nixosModules.core
+            inputs.self.nixosModules.base
             inputs.self.nixosModules.secure-boot-shim
             inputs.self.nixosModules.audio
             inputs.self.nixosModules.fcitx5
@@ -267,7 +287,6 @@
             desktop-apps = ./features/desktop-apps/home.nix;
             wezterm = ./features/wezterm/home.nix;
             browser = ./features/browser/home.nix;
-            host-os = ./features/host-os/home.nix;
             fonts = ./features/fonts/home.nix;
             fcitx5 = ./features/fcitx5/home.nix;
             hyprland = ./features/hyprland/home;
@@ -275,12 +294,21 @@
         in
         features
         // {
-          # 全部の機能と host-os を読む。読んだだけでは何も有効にならない (strata.<機能>.enable で有効にする)。
+          # 仕組み (core)。lib.mkHome が自分で読む
+          core = ./core/home;
+
+          # core と全部の機能を読む。読んだだけでは何も有効にならない (strata.<機能>.enable で有効にする)。
           # nixosModules.default と対。一覧は上の features から作り、手で二重に持たない
-          # (読む順は名前の順。順で変わるのは home.packages の並びだけ)。
-          default = {
-            imports = builtins.attrValues features;
-          };
+          # (読む順は名前の順で、core は git と hyprland の間。順で変わるのは home.packages の並びだけだが、
+          # 並びが変わると生成物の drvPath が変わるので、core を移す前 (features/host-os) の位置に合わせてある)。
+          default =
+            let
+              names = builtins.attrNames features;
+              pick = pred: map (n: features.${n}) (builtins.filter pred names);
+            in
+            {
+              imports = pick (n: n < "hyprland") ++ [ ./core/home ] ++ pick (n: n >= "hyprland");
+            };
 
           # 標準の役割 (profiles/workstation)。名前・値を受け取らない素のモジュール。lib.mkHome を使わない人も import できる
           # (user 名・homeDirectory・stateVersion・git の名前とメールは自分で足す)。
@@ -395,12 +423,17 @@
             m = inputs.self.lib.mkHome {
               self = inputs.self;
               username = "alice";
-              git = {
-                name = "Alice";
-                email = "alice@example.invalid";
-              };
               stateVersion = "26.05";
-              modules = [ { home.sessionVariables.STRATA_TEST = "1"; } ];
+              modules = [
+                inputs.self.homeModules.profile-workstation
+                {
+                  programs.git.settings.user = {
+                    name = "Alice";
+                    email = "alice@example.invalid";
+                  };
+                  home.sessionVariables.STRATA_TEST = "1";
+                }
+              ];
             };
             c = m.homeConfigurations.nixos.config;
             ok =
@@ -461,6 +494,54 @@
           else
             throw "mkHost の users から作ったユーザのグループが合わない";
 
+        # mkHost の消した引数 profile を渡すと止まる。mkHome の消した引数 profile・git も止まる (どれも、渡さなければ通る)。
+        eval-rejects-removed-args =
+          let
+            ok = x: (builtins.tryEval (builtins.unsafeDiscardStringContext x)).success;
+            host =
+              extra:
+              ok (
+                (inputs.self.lib.mkHost (
+                  {
+                    self = inputs.self;
+                    hostname = "alice-box";
+                    hardware = ./tests/fixtures/hardware-configuration.nix;
+                    stateVersion = "26.05";
+                    users.alice.admin = true;
+                    modules = [ bootloaderForEval ];
+                  }
+                  // extra
+                )).nixosConfigurations.alice-box.config.system.build.toplevel.drvPath
+              );
+            home =
+              extra:
+              ok (
+                (inputs.self.lib.mkHome (
+                  {
+                    self = inputs.self;
+                    username = "alice";
+                    stateVersion = "26.05";
+                  }
+                  // extra
+                )).homeConfigurations.nixos.activationPackage.drvPath
+              );
+          in
+          if
+            host { }
+            && !(host { profile = "workstation"; })
+            && home { }
+            && !(home { profile = "workstation"; })
+            && !(home {
+              git = {
+                name = "Alice";
+                email = "alice@example.invalid";
+              };
+            })
+          then
+            evalCheck "eval-rejects-removed-args" [ ]
+          else
+            throw "mkHost・mkHome に消した引数 (profile・git) を渡しても止まる (または渡さなくても止まる)";
+
         # mkHost に home を渡すと、評価が止まる (home なしなら通る)。ユーザの home は mkHome で別に作る。
         eval-mkhost-rejects-home =
           let
@@ -487,10 +568,6 @@
               home = {
                 username = "alice";
                 stateVersion = "26.05";
-                git = {
-                  name = "Alice";
-                  email = "alice@example.invalid";
-                };
               };
             })
           then
@@ -508,11 +585,17 @@
                   (inputs.self.lib.mkHome {
                     self = inputs.self;
                     inherit username;
-                    git = {
-                      name = gitName;
-                      email = "alice@example.invalid";
-                    };
                     stateVersion = "26.05";
+                    # git の CHANGE-ME の検査は features/git/home.nix の assertion (profile-workstation が git を有効にする)
+                    modules = [
+                      inputs.self.homeModules.profile-workstation
+                      {
+                        programs.git.settings.user = {
+                          name = gitName;
+                          email = "alice@example.invalid";
+                        };
+                      }
+                    ];
                   }).homeConfigurations.nixos.activationPackage.drvPath
               )).success;
             hostOk =
@@ -552,7 +635,7 @@
         # ログイン画面の項目 (NixOS の sessionPackages) が strata-hyprland を提供し、版を持たない。
         # 項目の Exec は起動役の絶対パス1つだけ (引用符・空白があると GDM が黙って既定のセッションに落ちる)。
         # 起動役は home の現在の世代の strata-hyprland-session を起動するだけで、中身に store のパスを含まない
-        # (含むと、home の更新に OS の側が追従する必要が出る)。features/hyprland/session-entry.nix
+        # (含むと、home の更新に OS の側が追従する必要が出る)。core/session-entry.nix
         hyprland-session-entry =
           let
             cfg = inputs.self.nixosConfigurations.${hostname}.config;
@@ -645,7 +728,7 @@
           else
             throw "NixOS の印 (/etc/strata/host.json) の features が、有効な機能と合わない";
 
-        # 適用の時点の印の検査 (features/host-os/home.nix の activation と同じ mkStampCheck) を、実際に走らせる。
+        # 適用の時点の印の検査 (core/home/host-os.nix の activation と同じ mkStampCheck) を、実際に走らせる。
         # 足りる印では何も言わず 0。足りない印・印が無い・contract が違うときは警告を出して 0。strict では非 0。
         host-stamp-check =
           let
@@ -709,6 +792,177 @@
             [ -z "$msg" ]
             touch $out
           '';
+
+        # 仕組み (core/) は中身の名前を知らない: core/ だけを store に写した木から lib.nix を読み、mkHost・mkHome が評価できる。
+        # features/・profiles/ を import していれば、写した木に無いので評価が落ちる。
+        # core だけの home に部品のパッケージが無く、core が持つ option の名前 (options.strata) が決めた一覧と一致する
+        # (一覧に無い名前が増えたら、増えた名前を出して落とす。仕組みに中身が混ざり込んだ印)。
+        core-alone =
+          let
+            coreSrc = builtins.path {
+              path = ./core;
+              name = "strata-core";
+            };
+            coreLib = import "${coreSrc}/lib.nix" inputs;
+            h = coreLib.mkHost {
+              self = inputs.self;
+              hostname = "core-only-host";
+              hardware = ./tests/fixtures/hardware-configuration.nix;
+              stateVersion = "26.05";
+              users.alice.admin = true;
+              modules = [ bootloaderForEval ];
+            };
+            m = coreLib.mkHome {
+              self = inputs.self;
+              username = "alice";
+              stateVersion = "26.05";
+            };
+            host = h.nixosConfigurations.core-only-host;
+            home = m.homeConfigurations.nixos;
+            homeGeneric = m.homeConfigurations.genericLinux;
+            # 決めた一覧 (名前の順)。足すときは、仕組みに置くべきものか (中身ではないか) を確かめてから足す
+            expectedNixos = [
+              "host"
+              "sessionEntries"
+              "users"
+            ];
+            expectedHome = [
+              "host"
+              "hostOs"
+              "setupHost"
+              "strictHostCheck"
+            ];
+            nixosNames = homeLib.attrNames host.options.strata;
+            homeNames = homeLib.attrNames home.options.strata;
+            diff =
+              expected: actual:
+              homeLib.subtractLists expected actual
+              ++ map (n: "(無い) " + n) (homeLib.subtractLists actual expected);
+            names = map (p: p.name or (p.pname or "?")) home.config.home.packages;
+            leaked = hasFeaturePackage names;
+          in
+          if diff expectedNixos nixosNames != [ ] then
+            throw "core の NixOS の option strata.* が決めた一覧と違う: ${homeLib.concatStringsSep ", " (diff expectedNixos nixosNames)}"
+          else if diff expectedHome homeNames != [ ] then
+            throw "core の home の option strata.* が決めた一覧と違う: ${homeLib.concatStringsSep ", " (diff expectedHome homeNames)}"
+          else if leaked != [ ] then
+            throw "core だけの home に部品のパッケージが入っている: ${homeLib.concatStringsSep ", " leaked}"
+          else
+            evalCheck "core-alone" [
+              (drvOf host.config.system.build.toplevel)
+              (drvOf home.activationPackage)
+              (drvOf homeGeneric.activationPackage)
+              names
+            ];
+
+        # 約束は外の中身にも開いている: 中身 (ここでは試験用の小さなモジュール) が自分で名乗ると、仕組みに載る。
+        #   NixOS の側: provides.example = true → 印の features に example が載る (名前の順)。項目 (sessionEntries) も作られる
+        #   home の側 : requires = [ "example" ] で印に無いと、適用の時点の検査が知らせる (host-stamp-check と同じ形)
+        #   NixOS 以外: provisioners.example が無いと評価が止まる (builtins.tryEval。eval-change-me と同じ作り)
+        contract-open =
+          let
+            externalNixos = {
+              strata.host.provides.example = true;
+              strata.sessionEntries.example = {
+                displayName = "Example";
+                desktopNames = [ "Example" ];
+              };
+            };
+            cfgOf = extra: (mkHostAlice extra).nixosConfigurations.alice-box.config;
+            stampOf = extra: builtins.fromJSON (cfgOf extra).environment.etc."strata/host.json".text;
+            on = stampOf externalNixos;
+            off = stampOf { };
+            offFalse = stampOf {
+              strata.host.provides.example = true;
+              strata.host.provides.hyprland = homeLib.mkForce false;
+            };
+            entryOk = homeLib.any (
+              p: homeLib.elem "strata-example" (p.providedSessions or [ ])
+            ) (cfgOf externalNixos).services.displayManager.sessionPackages;
+
+            requirements = [ "example" ];
+            run =
+              strict:
+              hostContract.mkStampCheck {
+                inherit pkgs strict requirements;
+                fix = "直し方 $f";
+              };
+            stampWith = pkgs.writeText "with-example.json" (
+              (cfgOf externalNixos).environment.etc."strata/host.json".text
+            );
+            stampWithout = pkgs.writeText "without-example.json" (
+              (cfgOf { }).environment.etc."strata/host.json".text
+            );
+
+            # NixOS 以外の home。requires に example を足し、provisioners を足すか足さないか
+            genericOk =
+              extra:
+              (builtins.tryEval (
+                builtins.unsafeDiscardStringContext (mkFeatureHome extra).activationPackage.drvPath
+              )).success;
+            requiresExample = {
+              strata.host.requires = [ "example" ];
+            };
+          in
+          if
+            !(on.contract == hostContract.version)
+            ||
+              on.features != [
+                "example"
+                "hyprland"
+              ]
+            || off.features != [ "hyprland" ]
+            || offFalse.features != [ "example" ]
+            || !entryOk
+          then
+            throw "外の中身が名乗った機能が、印の features・ログインの項目に載らない (または載りすぎる): ${
+              builtins.toJSON {
+                inherit
+                  on
+                  off
+                  offFalse
+                  entryOk
+                  ;
+              }
+            }"
+          else if
+            !(genericOk { })
+            || !(genericOk {
+              imports = [
+                requiresExample
+                { strata.hostOs = homeLib.mkForce "nixos"; }
+              ];
+            })
+          then
+            throw "genericLinux でない home が、requires だけで止まる (止まるのは genericLinux だけ)"
+          else if genericOk requiresExample then
+            throw "genericLinux で requires にあるのに provisioners に無い名前があるのに、評価が止まらない"
+          else if
+            !(genericOk {
+              imports = [ requiresExample ];
+              strata.host.provisioners.example = "true";
+            })
+          then
+            throw "genericLinux で provisioners を足しても、評価が止まる"
+          else
+            pkgs.runCommand "contract-open" { } ''
+              ok() {
+                msg="$(STRATA_HOST_STAMP="$2" "$1" 2>&1)"
+                [ -z "$msg" ] || { echo "足りる印なのに出力がある: $msg" >&2; exit 1; }
+              }
+              warn() {
+                msg="$(STRATA_HOST_STAMP="$2" "$1" 2>&1)" || { echo "警告だけのはずが非 0 ($2)" >&2; exit 1; }
+                case "$msg" in *"用意が足りない"*"直し方 example"*) ;; *) echo "警告が出ていない ($2): $msg" >&2; exit 1 ;; esac
+              }
+              fail() {
+                if STRATA_HOST_STAMP="$2" "$1" 2>/dev/null; then echo "strict なのに 0 ($2)" >&2; exit 1; fi
+              }
+              ok ${homeLib.getExe (run false)} ${stampWith}
+              ok ${homeLib.getExe (run true)} ${stampWith}
+              warn ${homeLib.getExe (run false)} ${stampWithout}
+              fail ${homeLib.getExe (run true)} ${stampWithout}
+              echo ${homeLib.escapeShellArg (builtins.toJSON { inherit on off; })} > $out
+            '';
 
         # 全部の機能を無効にした home (homeModules.default だけ) が評価でき、機能のパッケージが入っていない。
         feature-all-disabled =

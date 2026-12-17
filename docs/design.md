@@ -13,24 +13,26 @@
 2. **共有の機械で root を持つのは管理者だけ。** 利用者は、自分の home を自分の権限で当てる
 3. **機械ごとの値と私的な値は、公開の木に置かない。** 名前・hardware・鍵は、利用者と機械の flake (公開しない) が持つ
 4. **誤りは仕組みが見つける。** 層の間の食い違いは評価か適用の時点で止まり、ログイン後の動作は VM の試験が確かめる
-5. **Secure Boot は有効のまま。** 使う機械では shim と MOK で起動し、使わない機械は同じ役割をそのまま使える
+5. **Secure Boot は有効のまま。** 使う機械では shim と MOK で起動し、使わない機械は同じ組をそのまま使える
 
-## 3つの層
+## 3つの層と、仕組みと中身の境
 
 ```mermaid
 flowchart TB
   subgraph pub["strata (公開)"]
-    features["features/&lt;機能&gt;/<br/>nixos.nix・home.nix・shared.nix"]
-    profiles["profiles/workstation/<br/>有効にする機能の組"]
-    lib["lib: mkHome・mkHost"]
-    features --> profiles --> lib
+    features["features/&lt;機能&gt;/<br/>nixos.nix・home.nix・shared.nix (中身の部品)"]
+    profiles["profiles/workstation/<br/>有効にする機能の組 (中身)"]
+    core["core/ (仕組み)<br/>lib: mkHome・mkHost・約束・印・項目"]
+    features --> profiles
+    profiles -->|"modules として渡す"| core
+    features -->|"modules として渡す"| core
   end
   subgraph priv["利用者と機械の flake (公開しない)"]
     userflake["ユーザの flake<br/>mkHome: 名前・git・追加の設定"]
     hostflake["機械の flake<br/>mkHost: ホスト名・ユーザ・hardware・Secure Boot"]
   end
-  lib --> userflake
-  lib --> hostflake
+  core --> userflake
+  core --> hostflake
   userflake -->|nix run .#switch| home["home (ユーザの権限)"]
   hostflake -->|nixos-rebuild switch| nixos["NixOS (root)"]
   home -. "印を読む" .-> stamp["/etc/strata/host.json"]
@@ -40,11 +42,18 @@ flowchart TB
 
 | 層 | 持つもの | 置き場 | 当てる人 |
 | --- | --- | --- | --- |
-| ユーザ | シェル・git・エディタ・Hyprland の本体と設定・portal・入力方式・フォント | ユーザの flake (`lib.mkHome`) | 利用者 |
-| OS | アカウント・ログイン画面の項目・システムの常駐・GPU の初回設定・音 | 機械の flake (`lib.mkHost`)。NixOS 以外では `strata-setup-host` | 管理者 |
+| ユーザ | (中身) シェル・git・エディタ・Hyprland の本体と設定・portal・入力方式・フォント | ユーザの flake (`lib.mkHome`) | 利用者 |
+| OS | アカウント・(中身) ログイン画面の項目・システムの常駐・GPU の初回設定・音 | 機械の flake (`lib.mkHost`)。NixOS 以外では `strata-setup-host` | 管理者 |
 | ハード | hardware-configuration・ブートローダ・Secure Boot の shim・ESP の場所 | 機械の flake の `hardware` と `modules` | 管理者 |
 
 自分専用の機械も、ユーザが1人の B (機械の flake は `/etc/nixos`、ユーザの flake は `~/.dotfile`) として同じ形で組みます。
+
+層とは別に、置き場は **仕組み (`core/`)** と **中身 (`features/`・`profiles/`)** に分かれます (D9)。
+
+| | 置き場 | 持つもの |
+| --- | --- | --- |
+| 仕組み | `core/` | mkHost・mkHome・約束 (印・`strata.host.*`)・ログイン画面の項目を作る関数・`strata.users`・`strata.hostOs` と検査・`strata-setup-host`。中身の名前を知らない |
+| 中身 | `features/`・`profiles/` | 部品 (GNOME・Hyprland・zsh・base など) と用途の組。仕組みに `modules` として渡す。外の repo のモジュールも同じ口で載せられる |
 
 ## 決定
 
@@ -55,17 +64,18 @@ flowchart TB
 - 理由: 層で分けた木 (`modules/nixos/…` と `modules/home/…`) だと、同じ機能の名前が層ごとに違い、層の間の対応が名前から読めませんでした
 - 捨てた案: flake-parts と dendritic の仕組みをそのまま入れる。考え方 (機能で束ねる) だけを借りました。利用者が読む木を小さく保つためです
 
-### D2 役割は「有効にする機能の組」だけ
+### D2 組は「有効にする機能の組」だけ (中身)
 
 `profiles/workstation/{nixos,home}.nix` は、どの機能を有効にするかだけを `mkDefault` で持ちます。利用者は `strata.<機能>.enable = false` の1行で切れます。
-機械の値 (Secure Boot の shim・ESP の場所・ブートローダ) は役割に入れず、機械の flake が持ちます。
+機械の値 (Secure Boot の shim・ESP の場所・ブートローダ) は組に入れず、機械の flake が持ちます。
+組は mkHost・mkHome が選ぶのではなく、利用者が `modules` に渡します (`strata.nixosModules.profile-workstation` など。D9)。
 
-- 理由: 役割に機械の値が入っていると、Secure Boot を使わない機械が同じ役割を使えません
+- 理由: 組に機械の値が入っていると、Secure Boot を使わない機械が同じ組を使えません
 
 ### D3 組み立ては mkHome と mkHost
 
-- `lib.mkHome`: 1人のユーザの home。`homeConfigurations.{nixos,genericLinux}` と `apps.switch` を返します。`switch` は `/etc/NIXOS` の有無で入口を選び、取り違えは適用の時点で止まります
-- `lib.mkHost`: 1台の NixOS。`users` に並べた名前のアカウントを作ります。`home` は受け取りません (渡すと評価が止まる)
+- `lib.mkHome`: 1人のユーザの home。`homeConfigurations.{nixos,genericLinux}` と `apps.switch` を返します。`modules` に渡された中身と `core/home` だけを読みます (`profile`・`git` の引数は無い。git の名前とメールは `modules` に書き、CHANGE-ME の検査は `features/git/home.nix` の assertion が持つ)。`switch` は `/etc/NIXOS` の有無で入口を選び、取り違えは適用の時点で止まります
+- `lib.mkHost`: 1台の NixOS。`users` に並べた名前のアカウントを作ります。`core/nixos` と `hardware` と `modules` だけを読みます (`profile` の引数は無い)。`home` は受け取りません (渡すと評価が止まる)
 
 場面は A (home だけ) と B (機械の flake と、ユーザごとのユーザの flake) の2つです。自分専用の機械も、ユーザが1人の B にします。
 
@@ -78,7 +88,11 @@ flowchart TB
 home が自分で持てるものは、home が持ちます。Hyprland の本体・portal の窓口と裏方・権限の確認の常駐・セッションの入口は、home の世代の中にあります。
 root でしか用意できないものだけが約束として残ります。今は `hyprland` の1つ (ログイン画面の項目・GPU の初回設定・システムの常駐) です。
 
-残った約束は、印で検査します。正本は [`lib/host-contract.nix`](../lib/host-contract.nix) です。
+残った約束は、印で検査します。正本は [`core/contract.nix`](../core/contract.nix) です。機能の名前の一覧は持たず、**中身が自分で名乗ります**:
+
+- OS の側: `strata.host.provides.<名前> = true;` (印の `features` は true の名前の順。Hyprland は `features/hyprland/nixos.nix` が名乗る)
+- home の側: `strata.host.requires = [ "<名前>" ];`。NixOS 以外では `strata.host.provisioners.<名前>` (root で用意する手順) も持つ。`genericLinux` で手順が無いと評価が止まる
+- ログイン画面の項目: `strata.sessionEntries.<名前> = { displayName; desktopNames; }` を宣言すると、core が項目を作る (D5)
 
 | 時点 | 仕組み | 破れたとき |
 | --- | --- | --- |
@@ -89,7 +103,7 @@ root でしか用意できないものだけが約束として残ります。今
 
 ### D5 ログイン画面の項目は版を持たない
 
-ログイン画面の項目の `Exec` は、起動役 (`strata-hyprland-launch`) の絶対パス1つです。起動役は、ログインした利用者の home の現在の世代にある入口 (`strata-hyprland-session`) を起動するだけです。
+ログイン画面の項目の `Exec` は、起動役 (`strata-hyprland-launch`) の絶対パス1つです。項目と起動役は、名前を引数にする関数 [`core/session-entry.nix`](../core/session-entry.nix) が作ります (`lib.mkSessionEntry` として外の中身にも出す)。起動役は、ログインした利用者の home の現在の世代にある入口 (`strata-hyprland-session`) を起動するだけです。
 Hyprland の版・環境変数・portal は、home の世代が決めます。
 
 - 理由: OS と home が別の lock を持つと、項目が指す Hyprland と home の設定の版がずれます。項目が版を持たなければ、ずれが効きません。NixOS と Ubuntu でも同じ形になります
@@ -97,7 +111,7 @@ Hyprland の版・環境変数・portal は、home の世代が決めます。
 
 ### D6 NixOS 以外の root の作業は1コマンド
 
-`sudo strata-setup-host` が、GPU の初回設定・ログイン画面の項目と起動役・印を置きます。何度打っても同じ結果になります。home が要る機能の分だけを置きます。
+`sudo strata-setup-host` が、GPU の初回設定・機能ごとの手順 (`strata.host.provisioners`。Hyprland ならログイン画面の項目と起動役)・印を置きます。何度打っても同じ結果になります。home が要る機能 (`strata.host.requires`) の分だけを、名前の順に流します。
 
 - 捨てた案: system-manager を入れる。root の作業が3つだけで、依存を1つ増やす理由がありませんでした
 
@@ -109,6 +123,19 @@ NixOS のユーザの D-Bus (dbus-broker) は、起動の登録の置き場を�
 ### D8 版と互換
 
 今は利用者が少ないので、旧い option 名の互換は持ちません。壊す変更は [変更履歴](../CHANGELOG.md) に書きます。
+
+### D9 仕組みと中身を分ける。仕組みは中身の名前を知らない。検査 core-alone で守る
+
+置き場を、仕組み (`core/`) と中身 (`features/`・`profiles/`) に分けます。仕組みは mkHost・mkHome・約束 (D4)・項目を作る関数 (D5)・`strata.users`・`strata.hostOs` と検査・`strata-setup-host` (D6) で、機能や組の名前 (hyprland・gnome・zsh など) を書きません。
+中身は仕組みに `modules` として渡します。外の repo のモジュール (会社・自宅の非公開のもの) も、同じ口で載せられます。常に効く土台 (ロケール・NetworkManager・nix の掃除・全ユーザの zsh) は、仕組みではなく中身 (`features/base`) です。
+境は検査 `core-alone` が機械的に守ります。`core/` だけを store に写した木から mkHost・mkHome が評価でき、core だけの home に部品のパッケージが無く、core が持つ option の名前が決めた一覧と一致します。仕組みに中身の名前が入ると、写した木に無いので評価が落ちます。
+
+- 理由: 仕組みが中身の名前を知っていると、中身を足すたびに仕組みを直し、外の中身を載せられません。目的が2つ (hw・OS・home を分けて組み、食い違いを検知する仕組みと、用途ごとの要求である中身) で、変わる速さも持ち主も違います
+- 捨てた案:
+  - 今リポジトリを仕組みと中身に分ける: 仕組みの口がまだ動くので、変更のたびに2つの repo と lock を揃えることになります。境は検査で守り、tag の後に改めて決めます
+  - den・flake-parts に載せ替える: 近いのは中身の束ね方だけで、別々に当てる home と OS の間の約束の検査と NixOS 以外の土台がありません。載せ替えの費用に見合う得が今はありません。Mac を足すときに見直します
+  - profile を名前のまま、外からも登録できるようにする: 登録の仕組みが1つ増えます。モジュールを渡すだけで同じことができます
+  - 中身の option を別の名前空間に移す: 使う側の書き換えが増えます。境は「core だけで評価できる」で機械的に守れます
 
 ## 名前の規則
 
@@ -126,7 +153,7 @@ NixOS のユーザの D-Bus (dbus-broker) は、起動の登録の置き場を�
 
 | 層 | 確かめること | 走る場所 |
 | --- | --- | --- |
-| 評価の checks | 部品だけの評価・機能を1つずつ切った評価・mkHome と mkHost の値の反映・約束を破った構成が止まること・項目と印の中身 | `nix flake check`。CI |
+| 評価の checks | 部品だけの評価・機能を1つずつ切った評価・mkHome と mkHost の値の反映・約束を破った構成が止まること・消した引数が止まること・項目と印の中身・core だけの評価 (`core-alone`)・約束が外の中身にも開いていること (`contract-open`) | `nix flake check`。CI |
 | ひな形の適用 | ひな形から作った flake を、Ubuntu の runner に実際に当てる | CI |
 | NixOS の VM 試験 | ログイン画面から Hyprland に入り、判定 (下) が通る | `nix build .#test-nixos-session`。CI |
 | Ubuntu の VM の試験 | README の手順を最初からなぞり、再起動して判定が通る | `nix run .#test-ubuntu-vm`。手元 |

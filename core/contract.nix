@@ -1,19 +1,16 @@
-# 層の間 (OS の側と home の側) の約束の正本。
+# 層の間 (OS の側と home の側) の約束の正本。仕組み (core) は機能の名前を知らない。
 #
 # home が自分で持てるものは home が持つ。root でしか用意できないものだけが約束として残り、
-# OS の側が「用意した機能」の印 (/etc/strata/host.json) を置き、home の側が必要な機能 (strata.hostRequirements)
-# を宣言して、適用の時点で突き合わせる。
+# OS の側が「用意した機能」の印 (/etc/strata/host.json) を置き、home の側が必要な機能 (strata.host.requires)
+# を宣言して、適用の時点で突き合わせる。機能の名前は、中身が自分で名乗る (名前の一覧は持たない)。
 #
-#   NixOS         : features/core/nixos/host-stamp.nix が印を置く (有効な機能から作る)
-#   NixOS 以外    : home が持つ strata-setup-host (features/host-os/setup-host.nix) が、root で印を置く
-#   適用の時点    : features/host-os/home.nix の activation が、印を読んで mkStampCheck の検査を走らせる
+#   NixOS         : core/nixos/host.nix が印を置く (中身が strata.host.provides.<名前> = true で名乗ったもの)
+#   NixOS 以外    : home が持つ strata-setup-host (core/home/setup-host.nix) が、root で印を置く
+#                   (requires の名前ごとに、中身が strata.host.provisioners.<名前> に書いた手順を流す)
+#   適用の時点    : core/home/host-os.nix の activation が、印を読んで mkStampCheck の検査を走らせる
 rec {
   # 印の形の版。形を変えて古い印と読み違えうるときに上げる
   version = 1;
-
-  # 約束に載る機能 (home の側に相手がある機能)。足すときは、setup-host の provisioners にも足す
-  # (足さないと評価が落ちる)。home の機能は、OS の側の用意が要るとき strata.hostRequirements に自分の名前を足す。
-  features = [ "hyprland" ];
 
   # 印の中身 (JSON)。features は OS の側が用意した機能の名前
   stampText =

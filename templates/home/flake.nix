@@ -15,26 +15,31 @@
     inputs.strata.lib.mkHome {
       self = inputs.self;
 
-      # 3つの値を自分のものに書き換える (CHANGE-ME のままでは当てられない)
+      # 自分の値に書き換える (CHANGE-ME のままでは当てられない。git の名前とメールは下の modules の中)
       username = "CHANGE-ME";
-      git = {
-        name = "CHANGE-ME";
-        email = "CHANGE-ME";
-      };
 
       # 必須。この値を作った時点の home-manager の版。strata を更新しても黙って変わらない
       stateVersion = "26.05";
 
-      # profile = "workstation";   # 既定。null なら役割なし (modules で部品を自分で選ぶ)
       # homeDirectory = "/home/${username}"; # 既定
       # system = "x86_64-linux";   # 既定。変えるなら
 
-      # 自分の追加 (ソフト・設定・機能を切る行)。例:
+      # 中身 (部品・組・自分の追加)。mkHome が自分で読むのは仕組み (core) だけなので、何も渡さないと strata の部品が無い home になる。
+      # 標準の組 (profile-workstation) を載せ、git の名前とメール (CHANGE-ME のままでは当てられない) を書く。
+      # 追加の例 (ソフト・設定・機能を切る行):
       #   modules = [
       #     ({ pkgs, ... }: { home.packages = [ pkgs.hello ]; })
       #     { strata.hyprland.enable = false; }
       #     inputs.private.homeModules.default
       #   ];
-      modules = [ ];
+      modules = [
+        inputs.strata.homeModules.profile-workstation
+        {
+          programs.git.settings.user = {
+            name = "CHANGE-ME";
+            email = "CHANGE-ME";
+          };
+        }
+      ];
     };
 }

@@ -1,13 +1,19 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 let
   cfg = config.strata.hyprland;
+  shared = import ./shared.nix;
 in
 {
+  # 約束の口 (strata.host.provides・strata.sessionEntries) は仕組み (core/nixos) が持つ。単独で import されても足りるように読む
+  imports = [
+    ../../core/nixos/host.nix
+    ../../core/nixos/session-entries.nix
+  ];
+
   options.strata.hyprland.enable = lib.mkEnableOption "Hyprland をログイン画面のセッション一覧に載せる (中身は home-manager の homeModules.hyprland)";
 
   config = lib.mkIf cfg.enable {
@@ -17,17 +23,21 @@ in
     #   home-manager        : Hyprland 本体・portal・環境変数など「デスクトップの中身」
     #                         (features/hyprland/home、homeModules.hyprland)。
     #
-    # ログイン画面の項目は版を持たない (features/hyprland/session-entry.nix)。
+    # ログイン画面の項目は版を持たない (core/session-entry.nix。ここは名前を宣言するだけで、項目は core が作る)。
     # ユーザの home-manager の現在の世代の strata-hyprland-session を起動するだけなので、
     # Hyprland の版はユーザの home が決め、NixOS の側の Hyprland と食い違うことが無い。
     # (nixpkgs の hyprland.desktop を写す形は、home と OS の版の一致を検査で守る必要があった)
     # ユーザの home が strata.hyprland を有効にしていないと、この項目を選んでもログインできない。
-    # その食い違いは、home の適用の時点の検査 (strata.hostRequirements) が知らせる。
+    # その食い違いは、home の適用の時点の検査 (strata.host.requires) が知らせる。
     #
     # programs.hyprland.enable は使わない。それは hyprland 本体のほか portal
     # (xdg-desktop-portal-hyprland / -gtk) までシステム側に入れ、home-manager の portal と
     # 二重になるため。
-    services.displayManager.sessionPackages = [ (import ./session-entry.nix pkgs).package ];
+    strata.sessionEntries.hyprland = {
+      inherit (shared) displayName desktopNames;
+    };
+    # 約束: この機械の OS の側が Hyprland のログインを用意した (印 /etc/strata/host.json に載る)
+    strata.host.provides.hyprland = true;
 
     # programs.hyprland (nixos/modules/programs/wayland/{hyprland,wayland-session}.nix) が
     # 暗黙に入れていた前提のうち、GNOME が無い利用者でも要るもの。

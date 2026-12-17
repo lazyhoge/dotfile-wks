@@ -36,11 +36,13 @@
       # strata を更新しても黙って変わらない
       stateVersion = "26.05";
 
-      # profile = "workstation";   # 既定。null なら役割なし
       # system = "x86_64-linux";   # 既定。変えるなら
 
-      # この機械の値と追加のモジュール
+      # 中身 (部品・組) と、この機械の値と追加のモジュール。mkHost が自分で読むのは仕組み (core) と hardware と modules だけ
       modules = [
+        # 標準の組 (部品を並べたもの)。自分の中身に替えるときはここを替える
+        inputs.strata.nixosModules.profile-workstation
+
         # ブートローダ。Secure Boot の shim を使うなら、次の2行を消して下の shim の設定にする
         {
           boot.loader.systemd-boot.enable = true;

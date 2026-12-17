@@ -5,6 +5,18 @@
 
 ## 未リリース
 
+### 壊す変更 (仕組みと中身の分離。docs/design.md の D9)
+
+- `lib/` は `core/` になりました。`lib/default.nix` は `core/lib.nix`、`lib/host-contract.nix` は `core/contract.nix` です。`flake.nix` の `lib` の出力 (`mkHome`・`mkHost`) は同じで、`lib.mkSessionEntry` が増えました
+- `lib.mkHost` の `profile` 引数と、`lib.mkHome` の `profile`・`git` 引数は無くなりました (渡すと、直し方の文で評価が止まる)。中身は `modules` に渡します: `modules = [ strata.nixosModules.profile-workstation { … } ]`・`modules = [ strata.homeModules.profile-workstation { programs.git.settings.user = { name = "…"; email = "…"; }; } ]`。何も渡さない `mkHome` は、strata の部品のパッケージが1つも無い home になります。git の名前とメールの CHANGE-ME の検査は `features/git/home.nix` の assertion (`strata.git.enable` のとき) に移りました。ひな形 `templates.home`・`templates.host` はこの形に直してあります
+- `strata.hostRequirements` は `strata.host.requires` (`listOf str`) に改名しました。機能の名前の固定の一覧 (`contract.features`) は無くなり、中身が自分で名乗ります: NixOS の側は `strata.host.provides.<名前> = true;`、NixOS 以外の手順は `strata.host.provisioners.<名前>`。`genericLinux` で `requires` にあるのに `provisioners` に無い名前があると、評価が止まります。印 (`/etc/strata/host.json`) の形と版 (1) は変わりません
+- `homeModules.host-os` は `homeModules.core` になりました。`nixosModules.core` は、仕組みの分 (flakes の有効化・`strata.users`・印・`strata.sessionEntries`) だけになり、ロケール・タイムゾーン・NetworkManager・nix の gc など・全ユーザの zsh と `networkmanager` グループは `nixosModules.base` (`nixosModules.default` が読む) に移りました。`nixosModules.core` だけを読んでいた構成は、`base` も読んでください
+- ログイン画面の項目は `strata.sessionEntries.<名前>` で宣言します (core が作る)。`features/hyprland/session-entry.nix` は `core/session-entry.nix` (名前を引数にした関数) になりました。できる項目と起動役の中身は変わりません
+
+### 足したもの (仕組みと中身の分離)
+
+- 検査 `core-alone` (`core/` だけを写した木で mkHost・mkHome が評価でき、core の option が決めた一覧と一致する)・`contract-open` (外の中身が約束を名乗れる)・`eval-rejects-removed-args` (消した引数が止まる)
+
 ### 壊す変更 (dotfile-wks からの移行)
 
 - repo の名前が `dotfile-wks` から `strata` に変わりました。input は `github:lazyhoge/strata` です

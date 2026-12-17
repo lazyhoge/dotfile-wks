@@ -1,3 +1,4 @@
+# nix の掃除・信頼するユーザなどの中身。flakes の有効化だけは仕組み (core/nixos/nix.nix) が持つ。
 { lib, ... }:
 {
   nix = {
@@ -12,11 +13,6 @@
     };
     settings = {
       auto-optimise-store = lib.mkDefault true;
-      # flakes の有効化は押しつける (リスト型なので利用者の値と足し合わさる)
-      experimental-features = [
-        "nix-command"
-        "flakes"
-      ];
       # リスト型なので mkDefault にせず、利用者の値に足し合わせる
       trusted-users = [
         "root"

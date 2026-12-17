@@ -1,4 +1,6 @@
 # git の共通の設定。名前とメールは含まない (利用者が programs.git.settings.user で設定する)。
+# 有効 (strata.git.enable) のときは、名前とメールが空でも CHANGE-ME のままでもないことを assertion で確かめる
+# (ひな形の CHANGE-ME が残ったまま当てない。仕組みの mkHome は git を知らない)。
 #
 # 署名 (任意): strata.git.signingKey に SSH の公開鍵のパスを入れると、コミットに SSH 署名を付ける。
 # 鍵はその機械で作る (ssh-keygen -t ed25519)。リポジトリには置かない。
@@ -9,7 +11,9 @@
 }:
 let
   cfg = config.strata.git;
+  name = config.programs.git.settings.user.name or "";
   email = config.programs.git.settings.user.email or "";
+  unset = v: v == "" || v == "CHANGE-ME";
   allowedSigners = "${config.xdg.configHome}/git/allowed_signers";
 in
 {
@@ -30,6 +34,13 @@ in
   config = lib.mkIf cfg.enable (
     lib.mkMerge [
       {
+        assertions = [
+          {
+            assertion = !(unset name) && !(unset email);
+            message = "programs.git.settings.user の name と email が空か CHANGE-ME のまま。自分の値を modules に書く: { programs.git.settings.user = { name = …; email = …; }; }";
+          }
+        ];
+
         programs.git = {
           enable = true;
           settings.pull.rebase = false;

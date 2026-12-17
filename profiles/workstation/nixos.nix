@@ -1,12 +1,13 @@
 # 「標準の機械」の NixOS の役割。名前・値を受け取らない素のモジュールで、flake.nix の nixosModules.profile-workstation として出る。
 # 部品 (nixosModules.default) を読み、有効にする機能を並べる。
 # ホスト名・stateVersion・ユーザ・hardware・Secure Boot の shim と ESP の位置は、機械の側 (lib.mkHost) が決める。
+# lib.mkHost の modules に渡す (例: modules = [ strata.nixosModules.profile-workstation ])。
 
 { config, lib, ... }:
 {
   # ------------------------------------------------------------------
   # このホストで有効にするモジュール
-  # 部品は flake.nix の nixosModules (実体は features/*/nixos.nix)。core は常に有効。
+  # 部品は flake.nix の nixosModules (実体は features/*/nixos.nix)。core (仕組み) と base (常に効く土台) は常に有効。
   # 利用者は `strata.<名前>.enable = false` で1つだけ切れる。
   # ------------------------------------------------------------------
   strata = {

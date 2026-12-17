@@ -1,6 +1,7 @@
 # strata
 
-他の人が使える部品 (NixOS・home-manager のモジュール) と、それを使った「標準の機械」(profiles/workstation) を出す、公開の repo (strata) です。
+他の人が使える「仕組み」(core。hw・OS・home を分けて組み、層の間の食い違いを検知する) と、その上に載せる「中身」(features の部品と profiles の組。NixOS・home-manager のモジュール) を出す、公開の repo (strata) です。
+仕組みは中身の名前を知りません。中身は、`modules` にモジュールとして渡します (この repo の「標準の機械」`profiles/workstation` も、その1つです)。
 自分の flake で、この repo を input で読み、ユーザの単位 (`lib.mkHome`) と機械の単位 (`lib.mkHost`) で組んで使います (「使い方」)。部品だけを使うなら「部品として使う」を見てください。
 なぜこの形なのか (層の分け方・層の間の約束・捨てた案) は [docs/design.md](docs/design.md)、壊す変更は [CHANGELOG.md](CHANGELOG.md) にあります。
 
@@ -94,7 +95,7 @@ firmware の鍵を触れない機械 (BIOS の管理者パスワードが分か�
 単独の home-manager (`homeManagerConfiguration`) で使うなら、`modules = [ strata.homeModules.devtools { strata.devtools.enable = true; ... } ]` とします。
 すべての機能をまとめて読むなら `strata.homeModules.default` です (`nixosModules.default` と対)。読んだだけでは何も有効にならず、`strata.<名前>.enable = true` で選びます。`strata.hostOs` (`nixos` か `genericLinux`) だけは必須です。
 VS Code (`homeModules.desktop-apps`) は unfree なので、`pkgs` を `config.allowUnfree = true` で作るか、
-NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してください (`nixosModules.core` は `allowUnfree` を既定で許可します)。
+NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してください (`nixosModules.base` は `allowUnfree` を既定で許可します)。
 
 ### NixOS の部品
 
@@ -103,11 +104,12 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 | `nixosModules.secure-boot-shim` | `strata.secureBootShim` と、この flake の input の lanzaboote のモジュール |
 | `nixosModules.{audio,fcitx5,fonts,gnome,hyprland}` | `strata.<名前>` (PipeWire・fcitx5 + mozc・フォント・GNOME + GDM・Hyprland のログイン画面の項目) |
 | `nixosModules.wireshark` | `strata.wireshark` (Wireshark とパケットを取る権限) |
-| `nixosModules.core` | locale (日本語)・タイムゾーン (Asia/Tokyo)・gc・NetworkManager・flakes の有効化・`strata.users` (アカウントを作る) |
-| `nixosModules.profile-workstation` | 標準の役割。`default` と、有効にする機能の並び (`lib.mkDefault`) |
+| `nixosModules.core` | 仕組み (`core/nixos`)。flakes の有効化・`strata.users` (アカウントを作る・admin なら wheel)・`strata.host.provides` と印・`strata.sessionEntries` (ログイン画面の項目)。中身の名前は知らない |
+| `nixosModules.base` | 常に効く土台 (`features/base/nixos`。enable は無い)。locale (日本語)・タイムゾーン (Asia/Tokyo)・gc・NetworkManager と、`strata.users` のユーザへの zsh・`networkmanager` グループ |
+| `nixosModules.profile-workstation` | 標準の組 (`profiles/workstation`)。`default` と、有効にする機能の並び (`lib.mkDefault`) |
 | `nixosModules.default` | 上のすべてをまとめたもの |
 
-- `core` の値は flakes の有効化と `trusted-users` (リスト型で、利用者の値に足し合わさる) を除いて `lib.mkDefault` です。利用者の設定で上書きできます
+- `base` の値は `trusted-users` (リスト型で、利用者の値に足し合わさる) を除いて `lib.mkDefault` です。利用者の設定で上書きできます。flakes の有効化は `core` が持ち、押しつけます
 - `audio` などの機能は import しただけでは何も有効になりません。`strata.<名前>.enable`・`strata.wireshark.enable` で選びます。`strata.wireshark` は、`strata.users` の全員を wireshark グループに入れます。`strata.users` を使わない機械は、使うユーザを `users.users.<name>.extraGroups = [ "wireshark" ]` に入れてください
 
 オプション:
@@ -137,19 +139,19 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 | 部品 | 中身 |
 | --- | --- |
 | `homeModules.shell` (`strata.shell.enable`) | zsh (補完・色付け・履歴検索)・fzf・eza・starship |
-| `homeModules.git` (`strata.git.enable`) | `programs.git` の共通の設定。**名前とメールは含まない** (利用者が `programs.git.settings.user` で設定)。`strata.git.signingKey` に公開鍵のパスを入れると SSH 署名を有効にする (既定は署名しない) |
+| `homeModules.git` (`strata.git.enable`) | `programs.git` の共通の設定。**名前とメールは含まない** (利用者が `programs.git.settings.user` で設定。有効なのに空か `CHANGE-ME` のままだと評価が止まる)。`strata.git.signingKey` に公開鍵のパスを入れると SSH 署名を有効にする (既定は署名しない) |
 | `homeModules.ssh` (`strata.ssh.enable`) | `programs.ssh` の共通の設定 (`AddKeysToAgent`・github.com のみ)。agent は GNOME の gcr-ssh-agent を使い、`SSH_AUTH_SOCK` を zsh にも届ける |
 | `homeModules.devtools` (`strata.devtools.enable`) | direnv (nix-direnv)・glab・端末の道具 (ripgrep・fd・bat・jq・btop・gh・zoxide)・neovim (`EDITOR`・`vi`・`vim`)。デスクトップには依存しない |
 | `homeModules.desktop-apps` (`strata.desktopApps.enable`) | 画面のアプリ。VS Code と拡張 (direnv を含む)・drawio・remmina。wireshark は NixOS 側 (`strata.wireshark`) |
 | `homeModules.wezterm` (`strata.wezterm.enable`) | WezTerm (日本語フォント) |
 | `homeModules.hyprland` (`strata.hyprland.enable`) | Hyprland のデスクトップ一式 (waybar・rofi・mako・cliphist・udiskie・カーソル・テーマ・portal・fcitx5 の宣言との照合) |
 | `homeModules.browser` (`strata.browser.enable`) | Vivaldi (Wayland ネイティブ・fcitx5 で日本語入力。unfree) |
-| `homeModules.host-os` | `strata.hostOs` (`nixos` か `genericLinux`)。`genericLinux` (Ubuntu など NixOS 以外) では `targets.genericLinux` と GPU の設定を有効にし、どちらでも、`strata.hostOs` と実際の OS が食い違うと activation で止める |
+| `homeModules.core` | 仕組み (`core/home`)。`strata.hostOs` (`nixos` か `genericLinux`)。`genericLinux` (Ubuntu など NixOS 以外) では `targets.genericLinux` と GPU の設定を有効にし、どちらでも、`strata.hostOs` と実際の OS が食い違うと activation で止める。層の間の約束の口 (`strata.host.requires`・`strata.host.provisioners`) と `strata-setup-host` も持つ。中身の名前は知らない |
 | `homeModules.fonts` (`strata.fonts.enable`) | フォント (Noto CJK + UDEV Gothic) と既定のフォント。一覧は NixOS の `strata.fonts` と共通 (`features/fonts/shared.nix`) |
 | `homeModules.fcitx5` | `strata.fcitx5.enable`。fcitx5 + mozc を home-manager 側に置く (Hyprland のセッション用。GNOME は OS の側の ibus + mozc) |
-| `homeModules.default` | 上のすべてをまとめて読む (読んだだけでは何も有効にならない)。機能の option は `strata.{shell,git,ssh,devtools,desktopApps,wezterm,hyprland,browser,fonts,fcitx5}.enable` (`host-os` は機能ではなく値の `strata.hostOs`) |
+| `homeModules.default` | `core` と、上のすべてをまとめて読む (読んだだけでは何も有効にならない)。機能の option は `strata.{shell,git,ssh,devtools,desktopApps,wezterm,hyprland,browser,fonts,fcitx5}.enable` (`strata.hostOs` は機能ではなく値) |
 
-標準の機械 (`profiles/workstation`) は、有効にする機能を `lib.mkDefault true` で並べています。自分の flake の `modules` で `strata.<名前>.enable = false;` と書くだけで、機能を1つ切れます。
+標準の組 (`profiles/workstation`。`homeModules.profile-workstation`・`nixosModules.profile-workstation`) は、有効にする機能を `lib.mkDefault true` で並べています。自分の flake の `modules` で `strata.<名前>.enable = false;` と書くだけで、機能を1つ切れます。
 
 ### Hyprland
 
@@ -188,12 +190,14 @@ root でしか用意できないものだけが、OS の側と home の間の約
 | 項目と起動役の置き場 | `services.displayManager.sessionPackages` (起動役は store) | `/usr/local/share/wayland-sessions/strata-hyprland.desktop` と `/usr/local/libexec/strata-hyprland-launch` |
 | 印 | `/etc/strata/host.json` を NixOS が置く (有効な機能から作る) | `strata-setup-host` が置く |
 
-- **印** `/etc/strata/host.json` は `{ "contract": 1, "features": [ "hyprland" ] }` で、OS の側が用意した機能の名前を並べます。約束の正本は `lib/host-contract.nix` です
-- **使う側の宣言**: home の機能は、OS の側の用意が要るとき `strata.hostRequirements` (内部の option) に自分の名前を足します (今は hyprland だけ)
-- **適用の時点の検査**: home-manager の適用 (`nix run .#switch`) の最初に、印を読んで `strata.hostRequirements` が全部在るかを見ます。足りなければ、何が足りないかと直し方を出します。
+- **印** `/etc/strata/host.json` は `{ "contract": 1, "features": [ "hyprland" ] }` で、OS の側が用意した機能の名前 (名前の順) を並べます。約束の正本は `core/contract.nix` です
+- **名乗る側 (OS)**: 中身が `strata.host.provides.<名前> = true;` と自分で名乗ります (Hyprland は `features/hyprland/nixos.nix` が、有効なときに足す)。仕組み (core) は機能の名前を持ちません
+- **使う側の宣言 (home)**: home の機能は、OS の側の用意が要るとき `strata.host.requires` (内部の option。`listOf str`) に自分の名前を足します (今は hyprland だけ)
+- **適用の時点の検査**: home-manager の適用 (`nix run .#switch`) の最初に、印を読んで `strata.host.requires` が全部在るかを見ます。足りなければ、何が足りないかと直し方を出します。
   既定は警告だけで適用は続けます (共有の機械で、root を持たないユーザが自分の home を当てられなくなるのを避けるため)。`strata.strictHostCheck = true` で失敗にします。
   印の場所は環境変数 `STRATA_HOST_STAMP` で差し替えられます (試験用)
-- **機能を足すとき**: `lib/host-contract.nix` の `features` と、`features/host-os/setup-host.nix` の `provisioners` に足します (後者を忘れると評価が落ちます)
+- **機能を足すとき**: 中身が、OS の側 (`strata.host.provides.<名前> = true;`) と home の側 (`strata.host.requires = [ "<名前>" ];` と、NixOS 以外のための `strata.host.provisioners.<名前>` = root で用意する手順のシェルの断片。`$sessions`・`$libexec` が使える) に自分の名前を書きます。`strata.hostOs = "genericLinux"` で、`requires` にあるのに `provisioners` に無い名前があると、評価が止まります (assertion)。`strata-setup-host` は `requires` の名前の順に `provisioners` を流します
+- **ログイン画面の項目**: 中身が NixOS の側で `strata.sessionEntries.<名前> = { displayName; desktopNames; };` と宣言すると、core が `core/session-entry.nix` で項目 (`strata-<名前>.desktop`) と起動役 (`strata-<名前>-launch`) を作ります。外の中身は `lib.mkSessionEntry` で、NixOS 以外の手順に同じ項目を作れます
 
 ### ssh と git の署名
 
@@ -227,11 +231,12 @@ nix run ~/.dotfile#switch   # (自分の flake) allowed_signers が鍵から作�
 
 `nix flake check` は、`lib.mkHome`・`lib.mkHost` を別の値 (alice) で呼んだ評価 (`eval-mkhome`・`eval-mkhost-*`。値の反映・Secure Boot の shim を使わない機械・users のグループ・`home.username` が `users` に居ないときの停止・CHANGE-ME の停止) と、部品だけで組んだ `nixosConfigurations.parts-only` と `homeConfigurations.parts-only`
 (`specialArgs` なし、ダミーの hardware と仮のユーザ) の評価を通します。実機では使いません。
-層の間の約束も試験します (`nixos-host-stamp`・`host-stamp-check`・`setup-host`・`hyprland-session-entry`・`eval-mkhost-rejects-home`。印・検査・`strata-setup-host`・ログイン画面の項目・mkHost に home を渡したときの停止)。
+層の間の約束も試験します (`nixos-host-stamp`・`host-stamp-check`・`setup-host`・`hyprland-session-entry`・`eval-mkhost-rejects-home`・`eval-rejects-removed-args`。印・検査・`strata-setup-host`・ログイン画面の項目・mkHost に home、mkHost・mkHome に消した引数 (`profile`・`git`) を渡したときの停止)。
+仕組みと中身の境は `core-alone` (`core/` だけを写した木から `lib.nix` を読み、mkHost・mkHome が評価でき、core だけの home に部品のパッケージが無く、core の option が決めた一覧と一致する) と、`contract-open` (外の中身が `provides`・`requires`・`provisioners`・`sessionEntries` で自分を名乗れる) が守ります。
 
 ## 標準の機械 (profiles/workstation)
 
-以降は、上の部品を使った「標準の機械」の設定と、その手順です。`lib.mkHome`・`lib.mkHost` が、名前・hardware・git の値を差し替えて組みます。
+以降は、上の部品を使った「標準の機械」の設定と、その手順です。`lib.mkHome`・`lib.mkHost` が、名前・hardware を差し替えて組み、中身 (`profile-workstation`・git の名前とメール) は `modules` に渡します。
 この repo の `flake.nix` が持つ名前 (example-user / example-host)・仮の hardware (`tests/fixtures/`)・仮の git の値は、評価の試験のためのものです (実機の値ではありません)。
 自分の値は、自分の flake に書きます (「使い方」)。
 
@@ -268,12 +273,15 @@ MOK に登録する鍵は、lanzaboote の `pkiBundle` の db 鍵 (`/var/lib/sbc
 
 ```
 flake.nix                                  nixosModules / homeModules (部品) / lib / templates / nixosConfigurations.{<hostname>,parts-only} / homeConfigurations.{nixos,genericLinux,parts-only} / apps.switch / checks
-lib/default.nix                             lib.mkHome (ユーザの単位)・lib.mkHost (機械の単位) の組み立ての関数
-lib/host-contract.nix                        層の間の約束の正本 (印の形・約束に載る機能・適用の時点の検査)
+core/lib.nix                                 lib.mkHome (ユーザの単位)・lib.mkHost (機械の単位) の組み立ての関数。仕組み (core) だけを読み、中身は modules で受ける
+core/contract.nix                            層の間の約束の正本 (印の形・適用の時点の検査。機能の名前は持たない)
+core/session-entry.nix                       ログイン画面の項目と起動役を作る関数 (lib.mkSessionEntry)
+core/nixos/                                 仕組みの NixOS の分 (strata.users・印と strata.host.provides・strata.sessionEntries・flakes の有効化)
+core/home/                                  仕組みの home の分 (strata.hostOs と検査・印の検査・D-Bus の読み直し・strata.host.requires/provisioners・strata-setup-host)
 templates/home/                            ユーザの flake のひな形 (flake.nix)
 templates/host/                            機械の flake のひな形 (flake.nix・hardware-configuration.nix)
-profiles/workstation/                      標準の役割 (nixos.nix・home.nix。strata.* の有効化・署名の鍵)。名前・値を受け取らない素のモジュール。名前・hardware・git・shim は mkHome・mkHost の側
-features/<機能>/                           機能ごとの部品。nixos.nix・home.nix・shared.nix (NixOS と home-manager が同じ値を読む定義)。core/nixos/ は全ホスト共通の設定
+profiles/workstation/                      標準の組 (nixos.nix・home.nix。strata.* の有効化・署名の鍵)。名前・値を受け取らない素のモジュール。名前・hardware・shim は mkHome・mkHost の側、git の名前とメールは modules に書く
+features/<機能>/                           機能ごとの部品 (中身)。nixos.nix・home.nix・shared.nix (NixOS と home-manager が同じ値を読む定義)。features/base/nixos/ は常に効く土台 (ロケール・NetworkManager・nix の掃除・zsh)
 docs/design.md                             設計 (決定と理由・捨てた案・名前の規則・試験の層)
 CHANGELOG.md                               変更履歴 (壊す変更)
 tests/fixtures/hardware-configuration.nix  flake.nix の評価用の機械が使う仮の hardware
@@ -323,7 +331,7 @@ strata を更新しても、自分の flake を書き換え直す必要はあり
 | `lib.mkHost` | 機械 (NixOS。OS とハード) | `nixosConfigurations.<hostname>` |
 
 ```
-strata (この repo)       nixosModules / homeModules / lib.{mkHome,mkHost} / templates.{home,host}
+strata (この repo)       nixosModules / homeModules / lib.{mkHome,mkHost,mkSessionEntry} / templates.{home,host}
   ^ input
 自分の flake (公開しない)  ユーザの flake (templates.home) / 機械の flake (templates.host)
 ```
@@ -344,7 +352,7 @@ flakes がまだ有効でなければ、以降の `nix` に `NIX_CONFIG="experim
 mkdir ~/.dotfile && cd ~/.dotfile
 nix flake init -t github:lazyhoge/strata#home
 
-# 2. flake.nix の3つの値 (username・git.name・git.email) を自分のものに書き換える。
+# 2. flake.nix の3つの値 (username と、modules の中の git の name・email) を自分のものに書き換える。
 #    CHANGE-ME が残っていると、評価が「書き換えてから当てる」という文言で止まる
 
 # 3. home-manager を当てる (NixOS なら nixos、それ以外なら genericLinux を自動で選ぶ)
@@ -406,7 +414,7 @@ nix run .#switch
 `flake.nix` の `modules` に、モジュールを足します (mkHome は home-manager のモジュール、mkHost は NixOS のモジュール)。
 非公開の設定を別の repo に置くなら、その repo を自分の flake の input に足し、`modules = [ inputs.private.homeModules.default ]` のように渡します
 (例はひな形のコメント)。部品の option は [部品として使う](#部品として使う) と同じです。
-役割の `lib.mkDefault` の値は、`modules` の `strata.<名前>.enable = false;` で1つだけ切れます。
+組の `lib.mkDefault` の値は、`modules` の `strata.<名前>.enable = false;` で1つだけ切れます。
 
 ### 新しいソフトを足す
 
@@ -430,12 +438,11 @@ nix run .#switch
 | --- | --- | --- |
 | `self` | (必須) | 呼ぶ側の flake (`inputs.self`)。`nix run .#switch` が当てる flake を指す |
 | `username` | (必須) | ユーザ名 |
-| `git` | (必須) | `{ name, email }` |
 | `stateVersion` | (必須) | home-manager の `stateVersion`。既定値は持たない (strata の更新で黙って変わらないように) |
-| `profile` | `"workstation"` | 役割。`null` なら役割なし (`modules` で部品を自分で選ぶ) |
 | `homeDirectory` | `"/home/${username}"` | |
 | `system` | `"x86_64-linux"` | |
-| `modules` | `[ ]` | 追加の home-manager モジュール |
+| `modules` | `[ ]` | 中身 (部品・組・自分の追加) の home-manager モジュール。例: `[ strata.homeModules.profile-workstation { programs.git.settings.user = { name = "…"; email = "…"; }; } ]`。何も渡さなければ、strata の部品のパッケージが1つも無い home になる (mkHome が自分で読むのは `core/home` と `modules` だけ) |
+| `profile`・`git` | | 受け取らない (消した引数)。渡すと、直し方の文で評価が止まる |
 
 ### `lib.mkHost` の引数
 
@@ -447,15 +454,16 @@ nix run .#switch
 | `hostname` | (必須) | ホスト名。`nixosConfigurations` の名前にもなる |
 | `hardware` | (必須) | `hardware-configuration.nix` のパス、または NixOS モジュール |
 | `stateVersion` | (必須) | NixOS の `system.stateVersion` |
-| `users` | (必須) | この機械にアカウントを作るユーザ。`{ alice = { admin = true; }; bob = { }; }` (`admin = true` で wheel。全員が zsh・networkmanager。`strata.wireshark` が有効なら wireshark にも入る) |
-| `profile` | `"workstation"` | 役割。`null` なら役割なし |
+| `users` | (必須) | この機械にアカウントを作るユーザ。`{ alice = { admin = true; }; bob = { }; }` (`admin = true` で wheel。`nixosModules.base` が全員を zsh・networkmanager にする。`strata.wireshark` が有効なら wireshark にも入る) |
 | `system` | `"x86_64-linux"` | |
-| `modules` | `[ ]` | この機械の値と追加の NixOS モジュール (Secure Boot の shim・ESP の位置など) |
+| `modules` | `[ ]` | 中身 (部品・組) と、この機械の値と追加の NixOS モジュール。例: `[ strata.nixosModules.profile-workstation { boot.loader.efi.efiSysMountPoint = "/boot/efi"; } ]` (mkHost が自分で読むのは `core/nixos` と `hardware` と `modules` だけ) |
+| `profile` | | 受け取らない (消した引数)。渡すと、直し方の文で評価が止まる |
 | `home` | `null` | 受け取らない。渡すと評価が止まる (ユーザの flake を templates.home で別に作り、`lib.mkHome` を呼ぶ) |
 
-役割 (`profiles/workstation`) は名前や値を受け取らない素のモジュールで、`nixosModules.profile-workstation`・`homeModules.profile-workstation` として出ます。
-mkHome・mkHost を使わない人も、自分の `nixosSystem`・`homeManagerConfiguration` から import できます。名前・ホームディレクトリ・git の値・hostName・stateVersion は、mkHome・mkHost が小さなモジュールとして足します。
-`strata.secureBootShim` と ESP の位置 (`boot.loader.efi.efiSysMountPoint`) は、役割には含まれません。機械の `modules` に書きます。
+標準の組 (`profiles/workstation`) は名前や値を受け取らない素のモジュールで、`nixosModules.profile-workstation`・`homeModules.profile-workstation` として出ます。
+mkHome・mkHost を使わない人も、自分の `nixosSystem`・`homeManagerConfiguration` から import できます (`nixosModules.default`・`homeModules.default` は `core` も読みます)。名前・ホームディレクトリ・hostName・stateVersion は、mkHome・mkHost が小さなモジュールとして足します。
+git の名前とメールは、自分の `modules` に `{ programs.git.settings.user = { name = "…"; email = "…"; }; }` と書きます (`strata.git.enable` のとき、空か `CHANGE-ME` のままだと評価が止まります)。
+`strata.secureBootShim` と ESP の位置 (`boot.loader.efi.efiSysMountPoint`) は、組には含まれません。機械の `modules` に書きます。
 
 ### 入口の選び方 (`nix run .#switch`)
 
@@ -575,7 +583,7 @@ portal の ScreenCast が答える (裏方が無いと 0 が返るので、0 で
 nix run github:lazyhoge/strata#verify-session
 ```
 
-- **NixOS の VM 試験** (`tests/nixos-session.nix`): `nix build .#test-nixos-session -L`。標準の機械 (役割 workstation・users に alice) を
+- **NixOS の VM 試験** (`tests/nixos-session.nix`): `nix build .#test-nixos-session -L`。標準の機械 (modules に profile-workstation・users に alice) を
   `testers.runNixOSTest` で起こし、alice の home (`lib.mkHome` の `homeConfigurations.nixos`) を alice として当てて (印の警告が出ないこと)、
   GDM の自動ログインで Hyprland に入ります。判定のあと、NixOS の側 (`/etc/strata/host.json` に hyprland・項目の Exec が起動役の絶対パス・udisks2 と gcr-ssh-agent が動く) も確かめます。
   描画は加速なし (ソフトウェア)。スクリーンショットは `./result/hyprland.png` に入ります。KVM が要ります。CI では別の job (`vm-test-nixos-session`) で走ります。`nix flake check` では走りません。

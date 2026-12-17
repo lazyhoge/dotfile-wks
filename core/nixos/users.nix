@@ -1,9 +1,6 @@
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
+# strata.users: この機械にアカウントを作る (core)。通常のユーザを作り、admin なら wheel に入れるだけ。
+# シェル・グループなどの中身の都合は、features/base/nixos が config.strata.users を見て足す。
+{ config, lib, ... }:
 let
   cfg = config.strata.users;
 in
@@ -11,7 +8,7 @@ in
   options.strata.users = lib.mkOption {
     default = { };
     description = ''
-      この機械にアカウントを作るユーザ。名前ごとに、通常のユーザ (zsh・NetworkManager のグループ) を作る。
+      この機械にアカウントを作るユーザ。名前ごとに通常のユーザを作り、admin なら wheel に入れる。
       lib.mkHost の `users` がここに入る。
     '';
     example = {
@@ -30,13 +27,9 @@ in
   };
 
   config = lib.mkIf (cfg != { }) {
-    # home-manager 側の zsh の設定に要る
-    programs.zsh.enable = true;
-
     users.users = lib.mapAttrs (_: u: {
       isNormalUser = true;
-      extraGroups = [ "networkmanager" ] ++ lib.optional u.admin "wheel";
-      shell = pkgs.zsh;
+      extraGroups = lib.optional u.admin "wheel";
     }) cfg;
   };
 }

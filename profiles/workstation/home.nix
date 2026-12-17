@@ -1,6 +1,7 @@
 # 「標準の機械」の home-manager の役割。名前・値を受け取らない素のモジュールで、flake.nix の homeModules.profile-workstation として出る。
 # 部品 (homeModules.default) を読み、有効にする機能を並べる。
-# ユーザ名・ホームディレクトリ・stateVersion・git の名前とメールは、ユーザの側 (lib.mkHome) が決める。
+# lib.mkHome の modules に渡す (例: modules = [ strata.homeModules.profile-workstation ])。
+# ユーザ名・ホームディレクトリ・stateVersion は、ユーザの側 (lib.mkHome) が決める。git の名前とメールは、利用者が modules に書く (features/git/home.nix が CHANGE-ME を検査する)。
 
 { config, lib, ... }:
 {
@@ -27,7 +28,7 @@
   programs.home-manager.enable = true; # home-manager自身でhome-managerを有効化
 
   # 単独の home-manager の世代は ~/.local/state/nix/profiles に積まれる。
-  # NixOS 側の nix.gc (features/core/nixos/nix.nix) は root として走り
+  # NixOS 側の nix.gc (features/base/nixos/nix.nix) は root として走り
   # /nix/var/nix/profiles しか刈らないため、こちらはユーザの systemd timer で別途刈る。
   nix.gc = {
     automatic = true;
