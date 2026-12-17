@@ -345,6 +345,18 @@
         inherit mkHostWith mkFeatureHome;
       };
       providedFile = pkgs.writeText "provided.md" providedText;
+
+      # den の作法の道具 (形の検査・届き方の検査・ひな形。den-tools/)。strata 自身も、使う側と同じものを使う
+      denTools = import ./den-tools inputs {
+        inherit pkgs;
+        den = denEval.den;
+        namespace = "strata";
+        root = ./den;
+        allow = import ./den/_shape-allow.nix;
+        nixos = inputs.self.nixosConfigurations;
+        homes = inputs.self.homeConfigurations;
+        reachDoc = ./docs/den-reach.md;
+      };
       failedNames = expect: homeLib.attrNames (homeLib.filterAttrs (_: ok: !ok) expect);
       profileChecks =
         homeLib.mapAttrs' (
@@ -378,6 +390,8 @@
       # 自分の flake が呼ぶ組み立ての関数 mkHome・mkHost (core/lib.nix) と、外の中身が使うログイン画面の項目の関数 mkSessionEntry (core/session-entry.nix)
       lib = import ./core/lib.nix inputs // {
         mkSessionEntry = import ./core/session-entry.nix;
+        # den の作法を守らせる道具 (形の検査・届き方の検査・ひな形)。使う側も自分の den/ に使える (den-tools/default.nix)
+        denTools = import ./den-tools inputs;
       };
 
       templates = {
@@ -515,6 +529,8 @@
 
       apps = machineHome.apps // {
         ${system} = machineHome.apps.${system} // {
+          # den の作法のひな形・届き方の一覧の作り直し (den-tools/)
+          inherit (denTools.apps) new-feature new-profile gen-den-reach;
           # ログインした Hyprland のセッションを項目ごとに判定する (tests/session/verify.sh)。実機でも、ログインした後に
           # nix run github:lazyhoge/strata#verify-session で打てる。2つの VM の試験も、この入口を通す
           verify-session = {
@@ -586,6 +602,17 @@
 
       checks.${system} =
         profileChecks
+        // denTools.checks
+        // {
+          # 形の検査・届き方の検査・ひな形の試験 (わざと外した例が検知されること)
+          den-selftest =
+            if denTools.selftest.problems == [ ] then
+              pkgs.runCommand "den-selftest" { } ''
+                echo ${homeLib.escapeShellArg (builtins.toJSON denTools.selftest.summary)} > $out
+              ''
+            else
+              throw "den の検査そのものの試験が落ちた:\n${homeLib.concatStringsSep "\n" denTools.selftest.problems}";
+        }
         // import ./tests/den-compat.nix {
           lib = homeLib;
           inherit pkgs;
