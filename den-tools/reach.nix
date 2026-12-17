@@ -227,19 +227,6 @@ in
       },
     }:
     let
-      isFeature = v: builtins.isAttrs v && v ? enable && builtins.isBool v.enable;
-      enabledOf =
-        config:
-        lib.concatMap (
-          ns:
-          let
-            s = config.${ns} or { };
-          in
-          if builtins.isAttrs s then
-            map (n: "${ns}.${n}") (lib.attrNames (lib.filterAttrs (_: v: isFeature v && v.enable) s))
-          else
-            [ ]
-        ) namespaces;
       namesOf = ps: lib.unique (lib.sort lib.lessThan (map lib.getName (lib.filter lib.isDerivation ps)));
       bullets = items: if items == [ ] then "- (なし)\n" else lib.concatMapStrings (i: "- `${i}`\n") items;
       mark = b: if b then "○" else "-";
@@ -277,9 +264,6 @@ in
           ${lib.concatMapStrings rowText e.rows}${
             lib.optionalString (c != null) ''
 
-              実際に入った機能 (`<namespace>.<名前>.enable` が true):
-
-              ${bullets (enabledOf c)}
               実際に入ったパッケージ (${
                 if e.kind == "host" then "`environment.systemPackages`" else "`home.packages`"
               }。土台だけの機械・home との差。名前だけで、版は載せない):

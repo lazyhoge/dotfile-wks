@@ -27,6 +27,7 @@ let
       [
         "# 機能 @NAME@ (aspect @NS@.@NAME@)。書き方の決まりは AGENTS.md。"
         "# OS の分 (nixos・darwin) は機械の aspect が、home の分 (homeManager) はユーザの aspect が includes に並べて選ぶ。"
+        "# 中身は無条件で書く (並べたものだけが効く。enable の option・mkIf は作らない)。値の option は、この module の中で宣言する。"
         "{"
         "  @NS@.@NAME@ = {"
       ]

@@ -28,20 +28,6 @@
 | `strata/secure-boot-shim` | ○ | - |  |
 | `strata/wireshark` | ○ | - |  |
 
-実際に入った機能 (`<namespace>.<名前>.enable` が true):
-
-- `strata.audio`
-- `strata.cliTools`
-- `strata.firefox`
-- `strata.fonts`
-- `strata.gnome`
-- `strata.hyprland`
-- `strata.localeJa`
-- `strata.networkManager`
-- `strata.nixDefaults`
-- `strata.secureBootShim`
-- `strata.wireshark`
-
 実際に入ったパッケージ (`environment.systemPackages`。土台だけの機械・home との差。名前だけで、版は載せない):
 
 - `X11-fonts`
@@ -156,26 +142,6 @@
 - `yelp`
 - `zsh`
 
-### 機械 example-host-den のユーザ example-user
-
-選んだ aspect (includes をたどった全部。den.ful の namespace のもの。関数の includes は中身を見られず 0 個):
-
-| aspect | OS の分 | home の分 | 備考 |
-|---|---|---|---|
-| `strata/browser` | - | ○ |  |
-| `strata/cli` | - | ○ |  |
-| `strata/core` | ○ | ○ |  |
-| `strata/desktop-apps` | - | ○ |  |
-| `strata/desktop-hyprland` | - | ○ |  |
-| `strata/devtools` | - | ○ |  |
-| `strata/fcitx5` | ○ | ○ |  |
-| `strata/fonts` | ○ | ○ |  |
-| `strata/git` | - | ○ |  |
-| `strata/hyprland` | ○ | ○ |  |
-| `strata/shell` | - | ○ |  |
-| `strata/ssh` | - | ○ |  |
-| `strata/wezterm` | - | ○ |  |
-
 ### 機械 example-host-den-bare (x86_64-linux)
 
 選んだ aspect (includes をたどった全部。den.ful の namespace のもの。関数の includes は中身を見られず 0 個):
@@ -193,17 +159,6 @@
 | `strata/minimal` | - | - | 組 (たどった先で判定) |
 | `strata/network-manager` | ○ | - |  |
 | `strata/nix-defaults` | ○ | - |  |
-
-実際に入った機能 (`<namespace>.<名前>.enable` が true):
-
-- `strata.audio`
-- `strata.cliTools`
-- `strata.firefox`
-- `strata.fonts`
-- `strata.gnome`
-- `strata.localeJa`
-- `strata.networkManager`
-- `strata.nixDefaults`
 
 実際に入ったパッケージ (`environment.systemPackages`。土台だけの機械・home との差。名前だけで、版は載せない):
 
@@ -313,26 +268,6 @@
 - `xterm`
 - `yelp`
 
-### 機械 example-host-den-bare のユーザ example-user
-
-選んだ aspect (includes をたどった全部。den.ful の namespace のもの。関数の includes は中身を見られず 0 個):
-
-| aspect | OS の分 | home の分 | 備考 |
-|---|---|---|---|
-| `strata/browser` | - | ○ |  |
-| `strata/cli` | - | ○ |  |
-| `strata/core` | ○ | ○ |  |
-| `strata/desktop-apps` | - | ○ |  |
-| `strata/desktop-hyprland` | - | ○ |  |
-| `strata/devtools` | - | ○ |  |
-| `strata/fcitx5` | ○ | ○ |  |
-| `strata/fonts` | ○ | ○ |  |
-| `strata/git` | - | ○ |  |
-| `strata/hyprland` | ○ | ○ |  |
-| `strata/shell` | - | ○ |  |
-| `strata/ssh` | - | ○ |  |
-| `strata/wezterm` | - | ○ |  |
-
 ### home example-user@example-host-den (x86_64-linux)
 
 選んだ aspect (includes をたどった全部。den.ful の namespace のもの。関数の includes は中身を見られず 0 個):
@@ -352,19 +287,6 @@
 | `strata/shell` | - | ○ |  |
 | `strata/ssh` | - | ○ |  |
 | `strata/wezterm` | - | ○ |  |
-
-実際に入った機能 (`<namespace>.<名前>.enable` が true):
-
-- `strata.browser`
-- `strata.desktopApps`
-- `strata.devtools`
-- `strata.fcitx5`
-- `strata.fonts`
-- `strata.git`
-- `strata.hyprland`
-- `strata.shell`
-- `strata.ssh`
-- `strata.wezterm`
 
 実際に入ったパッケージ (`home.packages`。土台だけの機械・home との差。名前だけで、版は載せない):
 
@@ -447,19 +369,6 @@
 | `strata/shell` | - | ○ |  |
 | `strata/ssh` | - | ○ |  |
 | `strata/wezterm` | - | ○ |  |
-
-実際に入った機能 (`<namespace>.<名前>.enable` が true):
-
-- `strata.browser`
-- `strata.desktopApps`
-- `strata.devtools`
-- `strata.fcitx5`
-- `strata.fonts`
-- `strata.git`
-- `strata.hyprland`
-- `strata.shell`
-- `strata.ssh`
-- `strata.wezterm`
 
 実際に入ったパッケージ (`home.packages`。土台だけの機械・home との差。名前だけで、版は載せない):
 
