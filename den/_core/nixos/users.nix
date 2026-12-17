@@ -1,5 +1,5 @@
 # strata.users: この機械にアカウントを作る (core)。通常のユーザを作り、admin なら wheel に入れるだけ。
-# シェル・グループなどの中身の都合は、中身 (features/network-manager など) が config.strata.users を見て足す。
+# シェル・グループなどの中身の都合は、中身 (den/features/network-manager.nix など) が config.strata.users を見て足す。
 { config, lib, ... }:
 let
   cfg = config.strata.users;

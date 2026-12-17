@@ -1,5 +1,5 @@
 # ログイン画面 (GDM など) の項目。中身が `strata.sessionEntries.<名前> = { displayName; desktopNames; }` と宣言すると、
-# core/session-entry.nix が項目 (<名前>.desktop と起動役) を作り、services.displayManager.sessionPackages に入れる。
+# den/_core/session-entry.nix が項目 (<名前>.desktop と起動役) を作り、services.displayManager.sessionPackages に入れる。
 # 仕組みは項目の名前を知らない。
 {
   config,

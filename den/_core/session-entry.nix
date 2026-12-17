@@ -1,5 +1,5 @@
-# ログイン画面 (GDM など) の項目と、その起動役を作る関数。NixOS (core/nixos/session-entries.nix) と、NixOS 以外の
-# strata-setup-host (中身が持つ provisioners。例: Hyprland の features/hyprland/home) が同じものを使う。
+# ログイン画面 (GDM など) の項目と、その起動役を作る関数。NixOS (den/_core/nixos/session-entries.nix) と、NixOS 以外の
+# strata-setup-host (中身が持つ provisioners。例: Hyprland の den/features/_hyprland/home) が同じものを使う。
 # flake の `lib.mkSessionEntry` としても出る (外の中身が自分の項目を作れる)。
 #
 #   mkSessionEntry pkgs { name = "my-desktop"; displayName = "My Desktop (strata)"; desktopNames = [ "MyDesktop" ]; }

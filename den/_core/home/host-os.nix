@@ -22,7 +22,7 @@ let
   '';
 
   # 適用の時点の検査: この home が頼る OS の側の用意 (strata.host.requires) が、OS の側の印 (/etc/strata/host.json) に在るか。
-  # 約束の正本と検査の中身は core/contract.nix。印の場所は STRATA_HOST_STAMP で差し替えられる (試験用)。
+  # 約束の正本と検査の中身は den/_core/contract.nix。印の場所は STRATA_HOST_STAMP で差し替えられる (試験用)。
   stampCheck = contract.mkStampCheck {
     inherit pkgs;
     requirements = config.strata.host.requires;

@@ -4,10 +4,10 @@
 # OS の側が「用意した機能」の印 (/etc/strata/host.json) を置き、home の側が必要な機能 (strata.host.requires)
 # を宣言して、適用の時点で突き合わせる。機能の名前は、中身が自分で名乗る (名前の一覧は持たない)。
 #
-#   NixOS         : core/nixos/host.nix が印を置く (中身が strata.host.provides.<名前> = true で名乗ったもの)
-#   NixOS 以外    : home が持つ strata-setup-host (core/home/setup-host.nix) が、root で印を置く
+#   NixOS         : den/_core/nixos/host.nix が印を置く (中身が strata.host.provides.<名前> = true で名乗ったもの)
+#   NixOS 以外    : home が持つ strata-setup-host (den/_core/home/setup-host.nix) が、root で印を置く
 #                   (requires の名前ごとに、中身が strata.host.provisioners.<名前> に書いた手順を流す)
-#   適用の時点    : core/home/host-os.nix の activation が、印を読んで mkStampCheck の検査を走らせる
+#   適用の時点    : den/_core/home/host-os.nix の activation が、印を読んで mkStampCheck の検査を走らせる
 rec {
   # 印の形の版。形を変えて古い印と読み違えうるときに上げる
   #   版 1: contract・features
