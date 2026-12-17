@@ -5,6 +5,30 @@
 
 ## 未リリース
 
+### 壊す変更 (den の形だけにする。docs/design.md の D3・D9・D10)
+
+今までの組み立ての形 (`lib.mkHost`・`lib.mkHome`・`nixosModules`・`homeModules`・`strata.<機能>.enable`) をやめ、den の形だけにしました。自分の flake は `den/` の aspect に書き直します (README の「使い方」・`templates/`)。
+
+| 今まで | den の形 |
+| --- | --- |
+| `inputs.strata.lib.mkHost { self; hostname; hardware; stateVersion; users; system; modules; }` | `den/host.nix`: `den.hosts.<system>.<ホスト名> = { };` と、同名の `den.aspects.<ホスト名>` (`includes` に `den.batteries.hostname`・組・機能、`nixos` に `imports = [ <hardware> ];`・`system.stateVersion`・`strata.users.<名前>.admin`・自分の NixOS の設定)。flake.nix は `denModules.default` を足す評価 |
+| `inputs.strata.lib.mkHome { self; username; stateVersion; homeDirectory; system; modules; }` | `den/home.nix`: `den.homes.<system>."<ユーザ>@<ホスト名>" = { };` と、`den.aspects.<ユーザ>` (`includes` に `den.batteries.define-user`・組・機能、`homeManager` に `home.stateVersion`・自分の home-manager の設定)・`den.aspects."<ユーザ>@<ホスト名>".homeManager.strata.hostOs` |
+| `modules = [ strata.nixosModules.desktop-gnome ]` | 機械の aspect の `includes = [ strata.desktop-gnome ]` |
+| `modules = [ strata.homeModules.cli ]` | ユーザの aspect の `includes = [ strata.cli ]` |
+| `strata.<機能>.enable = true;` | その機能の aspect を `includes` に並べる (`strata.audio.enable` → `strata.audio`。`cliTools` → `cli-tools`・`localeJa` → `locale-ja`・`networkManager` → `network-manager`・`nixDefaults` → `nix-defaults`・`secureBootShim` → `secure-boot-shim`・`desktopApps` → `desktop-apps`) |
+| `strata.<機能>.enable = false;` (組から外す) | 機械・ユーザの aspect の `excludes = [ strata.<機能> ];` |
+| `strata.secureBootShim.{loaderDirs,pkiBundle,configurationLimit}`・`strata.git.signingKey`・`strata.hyprland.{terminal,browser,fileManager}` | 同じ名前のまま。機械の aspect の `nixos`・ユーザの aspect の `homeManager` に書く |
+| `homeConfigurations.{nixos,genericLinux}`・`nix run .#switch` が `/etc/NIXOS` で選ぶ | `homeConfigurations."<ユーザ>@<ホスト名>"`。`strata.hostOs` は home の aspect に書く。`nix run .#switch` が `$USER@$(hostname)` の出力を当てる (`STRATA_HOST_OS` は無くなった) |
+| `nixosModules.default`・`homeModules.default` (全機能を読む) | 無くなった (並べた機能だけが読まれる) |
+
+- 出力 `nixosModules`・`homeModules`・`lib.mkHost`・`lib.mkHome` と、`nixosConfigurations.parts-only`・`homeConfigurations.parts-only`・`apps.gen-provided` は無くなりました。`lib.mkSessionEntry`・`lib.denTools`・`lib.denBasePackages` は残り、`denModules.{default,base}` が増えました
+- 置き場: `core/`・`features/`・`profiles/` は無くなり、`den/_core/`・`den/features/`・`den/profiles/` になりました。機能の `enable` の option は無く、並べるだけで有効です
+- `strata.gnome` は NixOS の `i18n.inputMethod.type` (fcitx5 か ibus) で入力方式を決めます (`strata.fcitx5.enable` を読まない)。fcitx5 の `declaredDir`・`command` は `den/features/_fcitx5/options.nix` (宣言だけの module) に移りました
+- `strata.core` (仕組み) は組 (`minimal`・`cli`・`desktop-hyprland`) が持ちます。組を使わず機能だけを並べるときは、機械・ユーザの aspect に `strata.core` も並べます
+- ひな形 `templates.home`・`templates.host` は `flake.nix` と `den/` (`home.nix`・`host.nix`) になりました。`CHANGE-ME` が残っていると評価が止まるのは同じです (ホスト名・ユーザ名は仕組みの assertion、git の名前とメールは `strata.git` の assertion)
+- 組が提供するものの一覧 `docs/provided.md` と検査 `provided-up-to-date` は、`docs/den-reach.md` に寄せて無くなりました
+- 例の機械 (`example-host-den`・`example-host-den-bare`) と home (`example-user@example-host-den`・`example-user@example-ubuntu`) の生成物は変わりません (確かめた)。適用の時点の検査などの文言は den の言い方に変わりました
+
 ### 変えたもの (層の間の食い違いの検知。docs/design.md の D4・D5)
 
 - 印 (`/etc/strata/host.json`) は版 2 になりました。NixOS の側の印に `nixpkgs = { release; version; }` が増えます (NixOS 以外の印は載せず、版 2 のままです)。適用の時点の検査は版 1 も版 2 も読みます。知らない版 (3 以上) は今までどおり「contract が合わない」です
