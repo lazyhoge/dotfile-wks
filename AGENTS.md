@@ -30,7 +30,7 @@ den 版は v0.20.0 に固定 (`flake.nix` の `den.url`)。動く tag を追わ�
 | 機械自身の aspect に homeManager を書かない。ユーザ・home 自身の aspect に OS の分を書かない | den-reach |
 | 機械の名前・ユーザの名前で分岐しない (`hostName ==` など) | den-shape (文字列の検査) |
 | `specialArgs`・`osConfig`・`user-aspects` を使わない。機械ごとの値は機能の settings (型つき) で渡す | den-shape (文字列の検査) |
-| 機械ごとの値 (ホスト名・ハード・秘密の置き場) は、その機械の aspect にだけ書く | 検査なし (公開の木の私的な値は gitleaks・lh-public-guard) |
+| 機械ごとの値 (ホスト名・ハード・秘密の置き場) は、その機械の aspect にだけ書く | 検査なし (公開の木の私的な値は gitleaks が見る) |
 | ユーザは aspect を 1 つ持ち、機能はそこに 1 回だけ並べる。機械ごとの差は `<ユーザ>@<機械>` の aspect に足す | 検査なし |
 
 例外が要るときだけ `den/_shape-allow.nix` に `{ file; rule; reason; }` を書く (理由が空・当たらなくなった行は検査が落とす)。
@@ -68,9 +68,9 @@ tag v0.20.0 の clone (`git clone --branch v0.20.0 https://github.com/denful/den
 | 落とし穴 | 出どころ・検査 |
 |---|---|
 | 機械の aspect (とその includes) に書いた `homeManager` の分は、警告なしに捨てられる | where-config-lands.mdx の「The rule」。検査: den-reach |
-| 機械の flake に `den.migrations.user-host-content.acknowledged = true` を立てないと、ユーザの aspect の OS の分が移行用の既定で機械へ届き、機械の生成物が変わる (2027-01-01 まで) | where-config-lands.mdx の caution (#694)。P12 の経過 (2026-12-18)。検査なし。`den/example.nix` の通りに立てる |
-| 単独の home (`den.homes`) は、`user@host` で host が `den.hosts` にあると既定で `osConfig` を受け取る。今の形に揃えるには `instantiate` を差し替える | P12 の経過 (2026-12-18)。`den/example.nix` の `den.schema.home` |
-| `includes` の順で `home.packages` の並び (PATH の順) が変わり、drvPath が変わる。今の module は名前順に読む | P12 の経過 (2026-12-18)。`tests/den-compat.nix` の説明 |
+| 機械の flake に `den.migrations.user-host-content.acknowledged = true` を立てないと、ユーザの aspect の OS の分が移行用の既定で機械へ届き、機械の生成物が変わる (2027-01-01 まで) | where-config-lands.mdx の caution (#694)。手元で確かめた (2026-12-18)。検査なし。`den/example.nix` の通りに立てる |
+| 単独の home (`den.homes`) は、`user@host` で host が `den.hosts` にあると既定で `osConfig` を受け取る。今の形に揃えるには `instantiate` を差し替える | den のソース (`nix/lib/entities/home.nix`) と手元で確かめた (2026-12-18)。`den/example.nix` の `den.schema.home` |
+| `includes` の順で `home.packages` の並び (PATH の順) が変わり、drvPath が変わる。今の module は名前順に読む | 手元で確かめた (2026-12-18)。`tests/den-compat.nix` の説明 |
 | 同じ動的なキー (`a.${n}`) を 1 つの attrset に 2 回書くと、その値を読んだときに評価が落ちる | Nix の仕様 (nix 2.34.9 で確かめた。評価の遅延のため、使うまで落ちない) |
 | flake は git に入っている (`git add` した) ファイルしか読まない。import-tree も同じ。作っただけのファイルは無いのと同じ | 手元で確かめた (未追跡の機能は `denful` に出ない) |
 | `den.aspects.<機械>.<ユーザ名>` (機械の子で、ユーザ名と同じ名前) は全ユーザに届く | where-config-lands.mdx の caution |
