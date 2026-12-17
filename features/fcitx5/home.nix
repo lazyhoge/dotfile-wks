@@ -5,7 +5,7 @@
   ...
 }:
 
-# home-manager 側の fcitx5 + mozc (NixOS 側 strata.fcitx5 と、どちらか一方だけを有効にする)。
+# home-manager 側の fcitx5 + mozc (Hyprland のセッション用。GNOME のセッションは OS の側の ibus + mozc を使う)。
 #
 # 宣言の置き場は、home-manager の i18n.inputMethod.fcitx5.settings (~/.config/fcitx5 ごと
 # store への symlink にする) を使わず、プロファイルの etc/xdg/fcitx5 に置き、
@@ -33,7 +33,7 @@ let
 in
 {
   options.strata.fcitx5 = {
-    enable = lib.mkEnableOption "home-manager 側の fcitx5 + mozc の日本語入力 (NixOS 側の strata.fcitx5 は無効にする)";
+    enable = lib.mkEnableOption "home-manager 側の fcitx5 + mozc の日本語入力";
 
     declaredDir = lib.mkOption {
       type = lib.types.str;
@@ -69,15 +69,14 @@ in
     # home-manager の i18n.inputMethod が作る unit は自動起動しない (二重に起動せず、switch で再起動もされない)。
     systemd.user.services.fcitx5-daemon.Install.WantedBy = lib.mkForce [ ];
 
-    # GNOME (NixOS・Ubuntu とも) は XDG autostart で起動する。NixOS 側の fcitx5 モジュールが
-    # /etc/xdg/autostart に置いていたものの代わり。Hyprland は autostart を読まず exec-once で起動するので、
-    # 二重には起動しない。OnlyShowIn で GNOME に限る。
+    # GNOME のセッションでは起動しない (GNOME は OS の側の ibus + mozc で打つ。両方動くと入力方式が食い違う)。
+    # Hyprland は autostart を読まず exec-once で起動する。GNOME 以外で XDG autostart を読むセッションのために置く。
     xdg.configFile."autostart/strata-fcitx5.desktop".text = ''
       [Desktop Entry]
       Type=Application
       Name=Fcitx 5
       Exec=${lib.getExe launcher}
-      OnlyShowIn=GNOME;
+      NotShowIn=GNOME;
       X-GNOME-AutoRestart=false
       NoDisplay=true
     '';

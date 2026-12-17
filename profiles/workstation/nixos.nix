@@ -11,7 +11,7 @@
   # ------------------------------------------------------------------
   strata = {
     audio.enable = lib.mkDefault true;
-    # fcitx5 は home-manager 側 (profiles/workstation/home.nix の strata.fcitx5) に試しに移した。戻すときは README の「fcitx5 を NixOS 側へ戻す」
+    # 日本語入力は、GNOME は OS の側の ibus + mozc (strata.gnome)、Hyprland は home の側の fcitx5。全セッションを fcitx5 にそろえるときは README の「全セッションを fcitx5 にそろえる」
     fcitx5.enable = lib.mkDefault false;
     fonts.enable = lib.mkDefault true;
     gnome.enable = lib.mkDefault true;

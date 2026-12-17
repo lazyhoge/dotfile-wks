@@ -146,7 +146,7 @@ NixOS モジュール経由 (`useGlobalPkgs`) なら NixOS 側で許可してく
 | `homeModules.browser` (`strata.browser.enable`) | Vivaldi (Wayland ネイティブ・fcitx5 で日本語入力。unfree) |
 | `homeModules.host-os` | `strata.hostOs` (`nixos` か `genericLinux`)。`genericLinux` (Ubuntu など NixOS 以外) では `targets.genericLinux` と GPU の設定を有効にし、どちらでも、`strata.hostOs` と実際の OS が食い違うと activation で止める |
 | `homeModules.fonts` (`strata.fonts.enable`) | フォント (Noto CJK + UDEV Gothic) と既定のフォント。一覧は NixOS の `strata.fonts` と共通 (`features/fonts/shared.nix`) |
-| `homeModules.fcitx5` | `strata.fcitx5.enable`。fcitx5 + mozc を home-manager 側に置く。NixOS の `strata.fcitx5` とはどちらか一方だけ有効にする |
+| `homeModules.fcitx5` | `strata.fcitx5.enable`。fcitx5 + mozc を home-manager 側に置く (Hyprland のセッション用。GNOME は OS の側の ibus + mozc) |
 | `homeModules.default` | 上のすべてをまとめて読む (読んだだけでは何も有効にならない)。機能の option は `strata.{shell,git,ssh,devtools,desktopApps,wezterm,hyprland,browser,fonts,fcitx5}.enable` (`host-os` は機能ではなく値の `strata.hostOs`) |
 
 標準の機械 (`profiles/workstation`) は、有効にする機能を `lib.mkDefault true` で並べています。自分の flake の `modules` で `strata.<名前>.enable = false;` と書くだけで、機能を1つ切れます。
@@ -466,17 +466,25 @@ mkHome・mkHost を使わない人も、自分の `nixosSystem`・`homeManagerCo
 - `STRATA_HOST_OS=nixos|genericLinux` で判定を上書きできます。`STRATA_FLAKE=<path>` で当てる flake を手元のディレクトリに替えられます
 - 名前を手で選び違えても (genericLinux なのに NixOS、など)、activation が「違う」と分かる文言で止めます
 
-### fcitx5 と フォントの置き場 (試し)
+### 日本語入力 (セッションごとに分ける) とフォントの置き場
 
+- 日本語入力は、セッションごとに持つ場所が違います。**GNOME のセッションは OS の側の ibus + mozc** (`strata.gnome`。
+  `i18n.inputMethod` の ibus と `ibus-engines.mozc`、全ユーザの既定の入力ソースに mozc)。home-manager を何も当てていないユーザでも、
+  ログインした直後から打てます。**Hyprland のセッションは home-manager の fcitx5 + mozc** (`strata.fcitx5`) です。
+  OS の側は ibus の環境変数 (`GTK_IM_MODULE=ibus`・`QT_IM_MODULE=ibus`・`XMODIFIERS=@im=ibus`) を全セッションに出しますが、
+  Hyprland の入口 (`strata-hyprland-session`) が、そのセッションの中だけ `GTK_IM_MODULE`・`QT_IM_MODULE` を外し、`XMODIFIERS=@im=fcitx` にします
+  (`home.sessionVariables` には置きません。GNOME のセッションにも効いてしまうため)。両方を同じ機械で使えます
+- GNOME のセッションでは fcitx5 を起動しません (`autostart` は `NotShowIn=GNOME`)。fcitx5 は Hyprland の `exec-once` だけで起動します
 - フォントは NixOS (`strata.fonts`。GDM など、ユーザの外で描くものに要る) と home-manager (`homeModules.fonts`) の両方に入れます。
   一覧は `features/fonts/shared.nix` の1か所で、同じ package なので store では重なりません
-- fcitx5 は home-manager (`strata.fcitx5.enable`) に試しに移してあります。`profile` の宣言はプロファイルの `etc/xdg/fcitx5` に置き、
+- home-manager の fcitx5: `profile` の宣言はプロファイルの `etc/xdg/fcitx5` に置き、
   起動のとき `XDG_CONFIG_DIRS` で渡します (NixOS の `/etc/xdg/fcitx5` と同じ形)。home-manager の `i18n.inputMethod.fcitx5.settings` は使いません。
   `~/.config/fcitx5` ごと読み取り専用の symlink になり、fcitx5 が毎回書き戻す `profile` が全部失敗するためです
-- 起動は Hyprland の `exec-once` のまま (`strata-fcitx5` が `XDG_CONFIG_DIRS` を足して fcitx5 を起動)。home-manager の `fcitx5-daemon` ユニットは自動起動しません
+- 起動は Hyprland の `exec-once` (`strata-fcitx5` が `XDG_CONFIG_DIRS` を足して fcitx5 を起動)。home-manager の `fcitx5-daemon` ユニットは自動起動しません
 - switch のたびに、宣言と `~/.config/fcitx5` の中身を照合し、ずれていたら警告します
 
-**fcitx5 を NixOS 側へ戻す**: 次の2つを反対にして、NixOS と home-manager を当て直します。
+**全セッションを fcitx5 にそろえる (fcitx5 を NixOS 側へ置く)**: 次の2つを反対にして、NixOS と home-manager を当て直します。
+NixOS 側の `strata.fcitx5` が有効なあいだは、GNOME の ibus は使われません (全セッションで fcitx5)。
 
 ```nix
 # profiles/workstation/nixos.nix
@@ -484,8 +492,6 @@ strata.fcitx5.enable = true;   # false から
 # profiles/workstation/home.nix
 strata.fcitx5.enable = false;          # true から
 ```
-
-(NixOS 側の `i18n.inputMethod.enable = false` の上書きは、`strata.fcitx5.enable` に連動して外れます。)
 
 ## NixOS 以外 (Ubuntu) で使う
 
@@ -525,6 +531,7 @@ home-manager の設定は同じものを使え、ホストの OS に合わせて
 7. **Ubuntu の ibus と fcitx5 が両方動かないようにする。** `im-config -n fcitx5` を打つ (または「言語サポート」の
    キーボード入力メソッドを `fcitx5` か `none` にする)。`~/.xinputrc` の `run_im` が ibus のままだと、`GTK_IM_MODULE` などが ibus を指す。
    GNOME のセッションでは gnome-shell が ibus を使うので、Hyprland のセッションだけ fcitx5 にしたいなら、GNOME 側は触らない。
+   Hyprland の入口 (`strata-hyprland-session`) が、そのセッションの中だけ ibus の環境変数を外して `XMODIFIERS=@im=fcitx` にする。
    fcitx5 の起動は Hyprland の `exec-once` (`strata-fcitx5`)
 
 ### 持っていけないもの

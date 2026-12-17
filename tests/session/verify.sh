@@ -48,6 +48,11 @@ pid="$(pgrep -u "$user" -f '[H]yprland --watchdog' | head -1)"
 ok_now "セッションの種類が wayland" '[ "$(envof XDG_SESSION_TYPE)" = wayland ]'
 ok_now "SSH_AUTH_SOCK が \$XDG_RUNTIME_DIR/gcr/ssh" '[ "$(envof SSH_AUTH_SOCK)" = "$XDG_RUNTIME_DIR/gcr/ssh" ]'
 echo "    SSH_AUTH_SOCK=$(envof SSH_AUTH_SOCK)"
+# 入力方式: OS の側 (GNOME の ibus) が ibus の環境変数を出していても、Hyprland のセッションの中は fcitx5 用 (strata-hyprland-session が付け替える)
+ok_now "GTK_IM_MODULE が ibus でない" '[ "$(envof GTK_IM_MODULE)" != ibus ]'
+ok_now "QT_IM_MODULE が ibus でない" '[ "$(envof QT_IM_MODULE)" != ibus ]'
+ok_now "XMODIFIERS が @im=fcitx" '[ "$(envof XMODIFIERS)" = "@im=fcitx" ]'
+echo "    GTK_IM_MODULE=[$(envof GTK_IM_MODULE)] QT_IM_MODULE=[$(envof QT_IM_MODULE)] XMODIFIERS=[$(envof XMODIFIERS)]"
 ok "ssh-add が agent と話せる" 'SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/gcr/ssh" timeout 5 ssh-add -l; [ $? -le 1 ]'
 ok "hyprland-session.target が active" 'systemctl --user is-active hyprland-session.target'
 ok "waybar が active" 'systemctl --user is-active waybar.service'

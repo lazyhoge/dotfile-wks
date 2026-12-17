@@ -15,7 +15,7 @@
     browser.enable = lib.mkDefault true;
     fonts.enable = lib.mkDefault true;
     hyprland.enable = lib.mkDefault true;
-    # fcitx5 は home-manager 側に置く (試し)。NixOS 側 strata.fcitx5 とはどちらか一方だけ有効にする。
+    # fcitx5 は Hyprland のセッション用 (GNOME のセッションは OS の側の ibus + mozc を使う)。
     fcitx5.enable = lib.mkDefault true;
   };
 

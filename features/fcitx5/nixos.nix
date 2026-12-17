@@ -11,7 +11,8 @@ in
 {
   options.strata.fcitx5.enable = lib.mkEnableOption "fcitx5 + mozc の日本語入力";
 
-  # home-manager 側 (homeModules.fcitx5, strata.fcitx5.enable) と、どちらか一方だけを有効にする。
+  # NixOS 側の fcitx5。有効にすると GNOME の ibus (features/gnome) は使われず、全セッションで fcitx5 になる。
+  # home-manager 側 (homeModules.fcitx5) は Hyprland のセッション用で、GNOME は OS 側の ibus + mozc を使う。
   config = lib.mkIf cfg.enable {
     i18n.inputMethod = {
       enable = true;

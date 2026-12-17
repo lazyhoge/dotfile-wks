@@ -21,6 +21,49 @@ let
       };
       stateVersion = "26.05";
     }).homeConfigurations.nixos.activationPackage;
+  # alice の機械 (Hyprland) と bob の機械 (GNOME) の共通の組み立て。
+  # bob は home-manager を何も当てないユーザ (OS の側だけで日本語が打てることを見る)。
+  machineModule =
+  { lib, pkgs, ... }:
+  {
+    imports = [ nixosModules.profile-workstation ];
+
+    # lib.mkHost が足す値と同じ (名前以外)。Secure Boot の shim は切る (VM は ESP を持たない)
+    strata.users.${user}.admin = true;
+    strata.users.bob = { };
+    strata.secureBootShim.enable = false;
+    system.stateVersion = "26.05";
+
+    # 試験用の追加
+    services.displayManager.autoLogin = {
+      enable = true;
+      inherit user;
+    };
+    # activate が要るユーザの systemd を、ログインの前から立てておく
+    users.users.${user}.linger = true;
+
+    virtualisation = {
+      memorySize = 6144;
+      cores = 4;
+      diskSize = 8192;
+      resolution = {
+        x = 1280;
+        y = 800;
+      };
+      additionalPaths = [ home ];
+      qemu.options = [
+        "-vga none"
+        "-device virtio-vga"
+      ];
+    };
+    boot.kernelModules = [ "virtio_gpu" ];
+
+    environment.systemPackages = [
+      pkgs.jq
+      pkgs.zenity
+    ];
+  };
+
 in
 pkgs.testers.runNixOSTest {
   name = "strata-nixos-session";
@@ -29,41 +72,15 @@ pkgs.testers.runNixOSTest {
   node.pkgsReadOnly = false;
 
   # 描画は加速なし (ソフトウェア)。画面の装置は virtio-vga (Ubuntu の VM の試験と同じ)
-  nodes.machine =
-    { lib, pkgs, ... }:
+  nodes.machine = machineModule;
+  # bob が GDM から GNOME に入る機械。alice の機械と同じ組み立てで、自動ログインと既定のセッションだけ替える
+  nodes.gnome =
+    { lib, ... }:
     {
-      imports = [ nixosModules.profile-workstation ];
-
-      # lib.mkHost が足す値と同じ (名前以外)。Secure Boot の shim は切る (VM は ESP を持たない)
-      strata.users.${user}.admin = true;
-      strata.secureBootShim.enable = false;
-      system.stateVersion = "26.05";
-
-      # 試験用の追加
-      services.displayManager.autoLogin = {
-        enable = true;
-        inherit user;
-      };
-      # activate が要るユーザの systemd を、ログインの前から立てておく
-      users.users.${user}.linger = true;
-
-      virtualisation = {
-        memorySize = 6144;
-        cores = 4;
-        diskSize = 8192;
-        resolution = {
-          x = 1280;
-          y = 800;
-        };
-        additionalPaths = [ home ];
-        qemu.options = [
-          "-vga none"
-          "-device virtio-vga"
-        ];
-      };
-      boot.kernelModules = [ "virtio_gpu" ];
-
-      environment.systemPackages = [ pkgs.jq ];
+      imports = [ machineModule ];
+      services.displayManager.autoLogin.user = lib.mkForce "bob";
+      services.displayManager.defaultSession = lib.mkForce "gnome";
+      users.users.alice.linger = lib.mkForce false;
     };
 
   testScript =
@@ -118,5 +135,66 @@ pkgs.testers.runNixOSTest {
           print(out)
           machine.screenshot("hyprland")
           assert code == 0, "verify.sh に否の項目がある"
+
+      # ---- bob (home を持たない) が GDM から GNOME に入り、OS の側の ibus + mozc で日本語が打てる ----
+      bob = "bob"
+      gnome.start()
+      gnome.wait_for_unit("multi-user.target")
+      buid = gnome.succeed("id -u " + bob).strip()
+      brt = "/run/user/" + buid
+
+      def as_bob(cmd):
+          env = "XDG_RUNTIME_DIR=" + brt + " DBUS_SESSION_BUS_ADDRESS=unix:path=" + brt + "/bus WAYLAND_DISPLAY=wayland-0 HOME=/home/" + bob
+          return "runuser -u " + bob + " -- env -u DISPLAY " + env + " " + cmd
+
+      with subtest("GNOME: bob が自動ログインで GNOME のセッションに入る"):
+          gnome.wait_until_succeeds("pgrep -u " + bob + " -f [g]nome-shell", timeout=300)
+          gnome.wait_for_file(brt + "/wayland-0")
+          # home を持たない (alice の Hyprland の入口も無い)
+          gnome.fail("test -e /home/" + bob + "/.local/state/home-manager")
+
+      with subtest("GNOME: ibus が動き、mozc が使える・既定の入力ソースに入っている"):
+          ibus = "${nodes.gnome.i18n.inputMethod.package}/bin/ibus"
+          gnome.wait_until_succeeds("pgrep -u " + bob + " -f [i]bus-daemon", timeout=120)
+          out = gnome.wait_until_succeeds(as_bob(ibus + " list-engine"), timeout=60)
+          print(out)
+          assert "mozc-jp" in out, "ibus list-engine に mozc が無い"
+          srcs = gnome.succeed(as_bob("gsettings get org.gnome.desktop.input-sources sources")).strip()
+          print("sources:", srcs)
+          assert "mozc-jp" in srcs, "既定の入力ソースに mozc が入っていない"
+          # fcitx5 は GNOME では起動しない
+          gnome.fail("pgrep -u " + bob + " -f [f]citx5")
+
+      with subtest("GNOME: 日本語を 1 語打って確定できる"):
+          # 初回のツアーの窓と概観 (Overview) が入力を奪うので閉じる
+          gnome.succeed(as_bob("gsettings set org.gnome.shell welcome-dialog-last-shown-version 999"))
+          gnome.send_key("esc")
+          gnome.sleep(1)
+          gnome.send_key("esc")
+          gnome.sleep(1)
+          out = brt + "/strata-ime-test.txt"
+          gnome.succeed(as_bob("sh -c ': > " + out + "'"))
+          gnome.succeed(as_bob("sh -c 'zenity --entry --text=ime > " + out + " 2>/dev/null &'"))
+          gnome.wait_until_succeeds("pgrep -u " + bob + " -f [z]enity", timeout=60)
+          gnome.sleep(3)
+          gnome.screenshot("gnome-before")
+          # mozc-jp は直接入力で始まる。mozc の「あ」(ひらがな) の入口 mozc-on に切り替えて、日本語を打てる状態にする
+          # (半角/全角キーは、この VM の配列では qemu の打鍵から届かなかった。ibus engine は動いても終了コード 1 を返すので、成否は下の入力結果で見る)
+          gnome.execute(as_bob(ibus + " engine mozc-on"))
+          gnome.sleep(2)
+          gnome.sleep(1)
+          gnome.send_chars("nihongo")
+          gnome.sleep(1)
+          gnome.send_key("spc")
+          gnome.sleep(1)
+          gnome.screenshot("gnome-converting")
+          gnome.send_key("ret")
+          gnome.sleep(1)
+          gnome.send_key("ret")
+          gnome.sleep(2)
+          got = gnome.succeed("cat " + out).strip()
+          print("入った文字:", got)
+          gnome.screenshot("gnome-after")
+          assert got == "日本語", "日本語が打てていない: " + got
     '';
 }

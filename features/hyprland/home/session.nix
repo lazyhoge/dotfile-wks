@@ -32,6 +32,16 @@ let
         fi
       fi
 
+      # 入力方式は fcitx5 (waylandFrontend = true)。OS の側 (GNOME の ibus) は GTK_IM_MODULE=ibus・
+      # QT_IM_MODULE=ibus・XMODIFIERS=@im=ibus を全セッションに出すので、このセッションの中だけ付け替える。
+      # GTK_IM_MODULE・QT_IM_MODULE は ibus の値を残さず外す (Wayland は text-input プロトコルで繋ぐ)。
+      # home.sessionVariables には置かない (hm-session-vars.sh 経由で GNOME のセッションにも効くため)。
+      unset GTK_IM_MODULE QT_IM_MODULE
+      export XMODIFIERS=@im=fcitx
+      # systemd のユーザの環境にも ibus の値を残さない (systemd 起動の GTK アプリに届くため)。届かなければ何もしない。
+      systemctl --user unset-environment GTK_IM_MODULE QT_IM_MODULE 2>/dev/null || true
+      systemctl --user set-environment XMODIFIERS=@im=fcitx 2>/dev/null || true
+
       exec ${config.wayland.windowManager.hyprland.finalPackage}/bin/start-hyprland "$@"
     '';
   };

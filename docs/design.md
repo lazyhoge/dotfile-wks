@@ -139,6 +139,6 @@ NixOS のユーザの D-Bus (dbus-broker) は、起動の登録の置き場を�
 ## 既知の制約
 
 - NixOS 以外の GPU の設定は、Nix の版つきのパスを指します。ドライバの版が変わる更新のあとは、`sudo strata-setup-host` の打ち直しが要ることがあります
-- fcitx5 は home の側に置いています (試し)。NixOS の側の fcitx5 とは、どちらか一方だけを有効にします (B では両方有効の検出はありません。印に載せるかは未定です)
-- Ubuntu の GNOME のセッションでは、GNOME の ibus と fcitx5 の食い違いを確かめていません
+- 日本語入力は、GNOME のセッションは OS の側の ibus + mozc、Hyprland のセッションは home の側の fcitx5 + mozc と、セッションごとに分けています。OS の側が出す ibus の環境変数は、Hyprland の入口が、そのセッションの中だけ付け替えます (NixOS の側の `strata.fcitx5` を有効にすると全セッションが fcitx5 になります)。systemd のユーザの環境には入口が反映しますが、D-Bus の activation 環境の ibus の値は付け替えません (Hyprland から起動しない経路には届く場合があります)
+- Ubuntu の GNOME のセッションは Ubuntu の ibus を使い、home の側の fcitx5 は起動しません (`NotShowIn=GNOME`)。Ubuntu の GNOME で mozc を入力ソースに入れるのは利用者の側です
 - macOS は対象外です
