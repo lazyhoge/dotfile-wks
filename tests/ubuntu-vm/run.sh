@@ -186,11 +186,11 @@ set -eu
 . /etc/profile.d/nix.sh
 rm -rf ~/.dotfile && mkdir ~/.dotfile && cd ~/.dotfile
 nix flake init -t path:\$HOME/strata-src#home
-sed -i -e 's/username = "CHANGE-ME"/username = "$user"/' -e 's/name = "CHANGE-ME"/name = "Tester"/' -e 's/email = "CHANGE-ME"/email = "tester@example.invalid"/' flake.nix
+sed -i -e 's/username = "CHANGE-ME"/username = "$user"/' -e "s/hostName = \"CHANGE-ME\"/hostName = \"\$(hostname)\"/" -e 's/name = "CHANGE-ME"/name = "Tester"/' -e 's/email = "CHANGE-ME"/email = "tester@example.invalid"/' den/home.nix
 # 組は cli (ひな形の既定) に desktop-hyprland を足す (Hyprland のデスクトップ)
-sed -i -e 's/^\( *\)inputs.strata.homeModules.cli$/\1inputs.strata.homeModules.cli\n\1inputs.strata.homeModules.desktop-hyprland/' flake.nix
-grep -qE '^[^#]*homeModules.desktop-hyprland' flake.nix
-if grep -E '^[^#]*CHANGE-ME' flake.nix; then echo "CHANGE-ME が残っている"; exit 1; fi
+sed -i -e 's/^\( *\)# strata.desktop-hyprland /\1strata.desktop-hyprland /' den/home.nix
+grep -qE '^[^#]*strata.desktop-hyprland' den/home.nix
+if grep -E '^[^#]*CHANGE-ME' den/home.nix; then echo "CHANGE-ME が残っている"; exit 1; fi
 nix flake lock --override-input strata path:\$HOME/strata-src
 SH
 cat > "$work/switch.sh" <<'SH'

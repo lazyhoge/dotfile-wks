@@ -2,48 +2,26 @@
 # home を持たない bob は、既定のセッションを試験で上書きしない機械で、組の既定のまま GNOME に入り、日本語が打てる。
 # 打ち方: nix build .#test-nixos-session -L   (重いので nix flake check では走らせない。結果のスクリーンショットは result/ に入る)
 #
-# 機械は lib.mkHost と同じ組み立て (modules に desktop-gnome と Hyprland の項目・users に alice (admin)・Secure Boot の shim は切る) に、
+# 機械は tests/den-cases.nix の vm-session (den で組んだ機械。組 desktop-gnome + Hyprland の項目・ユーザ alice (admin)・bob) に、
 # 試験用の追加 (GDM の自動ログイン・メモリ・画面の装置) を足したもの。
-# home は lib.mkHome の alice の homeConfigurations.nixos を VM に入れ、試験の中で alice として activate してから
+# home は tests/den-cases.nix の alice@vm-session (den で組んだ単独の home) を VM に入れ、試験の中で alice として activate してから
 # ログインさせる (単独の home-manager なので NixOS の設定には入らない。VM の Nix DB には無いので additionalPaths で入れる)。
 # 判定の項目は tests/session/verify.sh (Ubuntu の VM の試験と共有)。
-{ inputs, pkgs }:
+{ inputs, pkgs, denTest }:
 let
-  inherit (inputs.self) nixosModules homeModules lib;
+  system = pkgs.stdenv.hostPlatform.system;
 
   user = "alice";
-  home =
-    (lib.mkHome {
-      self = inputs.self;
-      username = user;
-      stateVersion = "26.05";
-      modules = [
-        homeModules.cli
-        homeModules.desktop-hyprland
-        {
-          strata.desktopApps.enable = true;
-          programs.git.settings.user = {
-            name = "Alice";
-            email = "alice@example.invalid";
-          };
-        }
-      ];
-    }).homeConfigurations.nixos.activationPackage;
+  # alice の home (NixOS の上。tests/den-cases.nix の alice@vm-session)
+  home = denTest.flake.homeConfigurations."alice@vm-session".activationPackage;
   # alice の機械 (Hyprland) と bob の機械 (GNOME) の共通の組み立て。
   # bob は home-manager を何も当てないユーザ (OS の側だけで日本語が打てることを見る)。
   machineBase =
     { lib, pkgs, ... }:
     {
-      imports = [ nixosModules.desktop-gnome ];
-
-      # Hyprland のログインの項目 (組には入れず、足し算で選ぶ)
-      strata.hyprland.enable = true;
-
-      # lib.mkHost が足す値と同じ (名前以外)。Secure Boot の shim は切る (VM は ESP を持たない)
-      strata.users.${user}.admin = true;
-      strata.users.bob = { };
-      strata.secureBootShim.enable = false;
-      system.stateVersion = "26.05";
+      # 機械は tests/den-cases.nix の vm-session (組 desktop-gnome + Hyprland の項目・ユーザ alice (admin)・bob)。
+      # Secure Boot の shim は使わない (VM は ESP を持たない)
+      imports = [ denTest.den.hosts.${system}.vm-session.mainModule ];
 
       # 試験用の追加
       # activate が要るユーザの systemd を、ログインの前から立てておく
@@ -141,7 +119,7 @@ pkgs.testers.runNixOSTest {
 
       with subtest("ログイン画面を再起動して、自動ログインで Hyprland に入る"):
           # ユーザの systemd (linger) は止めない。home を初めて当てて、ユーザの systemd が動いたまま入る場合を通す
-          # (core/home/host-os.nix の D-Bus の読み直しが無いと、portal の裏方が見つからず判定が落ちる)
+          # (den/_core/home/host-os.nix の D-Bus の読み直しが無いと、portal の裏方が見つからず判定が落ちる)
           machine.succeed("systemctl restart display-manager.service")
           machine.wait_until_succeeds("pgrep -u " + user + " -f '[H]yprland --watchdog'", timeout=300)
           machine.wait_for_file("/run/user/" + uid + "/wayland-1")

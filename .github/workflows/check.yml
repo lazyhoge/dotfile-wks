@@ -33,11 +33,12 @@ jobs:
           nix flake init -t "path:$GITHUB_WORKSPACE#home"
           sed -i \
             -e "s/username = \"CHANGE-ME\"/username = \"$USER\"/" \
+            -e "s/hostName = \"CHANGE-ME\"/hostName = \"$(hostname)\"/" \
             -e 's/name = "CHANGE-ME"/name = "CI"/' \
             -e 's/email = "CHANGE-ME"/email = "ci@example.invalid"/' \
-            flake.nix
+            den/home.nix
           # コメントの行を除いて、CHANGE-ME が残っていないこと
-          if grep -qE '^[^#]*CHANGE-ME' flake.nix; then echo "CHANGE-ME が残っている" >&2; exit 1; fi
+          if grep -qE '^[^#]*CHANGE-ME' den/home.nix; then echo "CHANGE-ME が残っている" >&2; exit 1; fi
 
           # strata は checkout した木にする (lock に残るので、switch が評価し直しても同じ strata になる)
           nix flake lock --override-input strata "path:$GITHUB_WORKSPACE"
@@ -48,7 +49,7 @@ jobs:
           # 立てようとし、/etc/dbus-1/session.conf が無くて落ちる)。
           command -v dbus-run-session >/dev/null || sudo apt-get install -y -qq dbus-daemon
           /usr/bin/dbus-run-session -- nix run .#switch -- -b backup 2>&1 | tee switch.log
-          grep -q 'ホストの OS = genericLinux' switch.log
+          grep -q 'strata-switch: 入口 = ' switch.log
 
           # ひな形の既定 (cli だけ) は OS の側に何も求めないので、印の警告は出ない
           if grep -q 'OS の側の印が無い' switch.log; then echo "cli だけの home で、印の警告が出た" >&2; exit 1; fi
@@ -59,8 +60,8 @@ jobs:
 
           # desktop-hyprland を足して当て直す (tests/ubuntu-vm/run.sh と同じ書き換え)。
           # OS の側の印 (/etc/strata/host.json) が無い runner なので、警告が出て、適用は通る (既定は警告だけ)
-          sed -i -e 's/^\( *\)inputs.strata.homeModules.cli$/\1inputs.strata.homeModules.cli\n\1inputs.strata.homeModules.desktop-hyprland/' flake.nix
-          grep -qE '^[^#]*homeModules.desktop-hyprland' flake.nix
+          sed -i -e 's/^\( *\)# strata.desktop-hyprland /\1strata.desktop-hyprland /' den/home.nix
+          grep -qE '^[^#]*strata.desktop-hyprland' den/home.nix
           /usr/bin/dbus-run-session -- nix run .#switch -- -b backup 2>&1 | tee switch2.log
           grep -q 'OS の側の印が無い' switch2.log
           grep -q 'sudo strata-setup-host' switch2.log
@@ -74,11 +75,11 @@ jobs:
           cd "$dir"
           nix flake init -t "path:$GITHUB_WORKSPACE#host"
           sed -i \
-            -e 's/hostname = "CHANGE-ME"/hostname = "ci-box"/' \
-            -e 's/^\( *\)"CHANGE-ME" = {/\1ci = {/' \
-            flake.nix
+            -e 's/hostName = "CHANGE-ME"/hostName = "ci-box"/' \
+            -e 's/username = "CHANGE-ME"/username = "ci"/' \
+            den/host.nix
           # コメントの行を除いて、CHANGE-ME が残っていないこと
-          if grep -qE '^[^#]*CHANGE-ME' flake.nix; then echo "CHANGE-ME が残っている" >&2; exit 1; fi
+          if grep -qE '^[^#]*CHANGE-ME' den/host.nix; then echo "CHANGE-ME が残っている" >&2; exit 1; fi
 
           # ひな形の hardware-configuration.nix は、写すまで評価を止める仮のもの。試験用の hardware に置き換える
           cp "$GITHUB_WORKSPACE/tests/fixtures/hardware-configuration.nix" hardware-configuration.nix

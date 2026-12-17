@@ -1,11 +1,11 @@
 # NixOS の VM 試験: 組 minimal (CLI だけの機械) が起動し、ユーザが git・vim・nix を使える。
 # 打ち方: nix build .#test-nixos-minimal -L   (nix flake check では走らせない)
 #
-# 機械は lib.mkHost と同じ組み立て (modules に minimal・users に alice) に、試験用の値 (Secure Boot の shim は使わない) を足したもの。
+# 機械は tests/den-cases.nix の vm-minimal (den で組んだ機械。組 minimal・ユーザ alice。Secure Boot の shim は使わない)。
 # GUI (display-manager)・日本語のロケール・NetworkManager・zsh が入っていないことも見る。
-{ inputs, pkgs }:
+{ pkgs, denTest, ... }:
 let
-  inherit (inputs.self) nixosModules;
+  system = pkgs.stdenv.hostPlatform.system;
 in
 pkgs.testers.runNixOSTest {
   name = "strata-nixos-minimal";
@@ -13,9 +13,7 @@ pkgs.testers.runNixOSTest {
   nodes.machine =
     { ... }:
     {
-      imports = [ nixosModules.minimal ];
-      strata.users.alice = { };
-      system.stateVersion = "26.05";
+      imports = [ denTest.den.hosts.${system}.vm-minimal.mainModule ];
     };
 
   testScript = ''
