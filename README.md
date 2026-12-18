@@ -445,7 +445,7 @@ tests/session/verify.sh                    ログインした Hyprland のセッ
 tests/nixos-session.nix                    NixOS の VM 試験 (packages.test-nixos-session)
 tests/nixos-minimal.nix                    NixOS の VM 試験 (packages.test-nixos-minimal。組 minimal)
 tests/ubuntu-vm/run.sh                     Ubuntu の VM の試験 (apps.test-ubuntu-vm)
-.github/workflows/check.yml                CI (nix flake check・gitleaks・Ubuntu の上に ひな形 home を実際に当てる試験 (印が無い警告を含む)・ひな形 host から作った flake の評価・NixOS の VM 試験)
+.github/workflows/check.yml                CI (flake の checks を 1 つずつ (tests/run-checks.sh)・gitleaks・Ubuntu の上に ひな形 home を実際に当てる試験 (印が無い警告を含む)・ひな形 host から作った flake の評価・NixOS の VM 試験)
 ```
 
 ## 前提
@@ -572,6 +572,7 @@ Debian・Fedora なども試す、CI に載せるといった広がりが要る�
 
 ```sh
 nix flake check                          # 機械・home の評価、den の形の検査・届き方の検査、gitleaks など
+bash tests/run-checks.sh                 # 同じ検査を 1 つずつ別のプロセスで (nix flake check は約 18GB 使う。メモリの少ない機械と CI はこちら)
 bash tests/den-consumer/check.sh         # 使う側の見本 (別の flake が denModules.default を使う形) が strata の例と同じ生成物になるか
 nix run .#gen-den-reach                  # docs/den-reach.md を評価から作り直す (機能・組の中身を変えたとき)
 ```
