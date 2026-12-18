@@ -4,7 +4,7 @@
 let
   # 自分の値に書き換える (CHANGE-ME のままでは当てられない。git の名前とメールは下の homeManager の中)
   username = "CHANGE-ME"; # echo "$USER"
-  hostName = "CHANGE-ME"; # hostname
+  hostName = "CHANGE-ME"; # `hostname` の出力そのまま (switch がこの名前の出力を探す。NixOS の networking.hostName と同じとは限らない)
 
   system = "x86_64-linux"; # 変えるなら
   home = "${username}@${hostName}";

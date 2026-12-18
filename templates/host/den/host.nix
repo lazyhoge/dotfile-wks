@@ -62,6 +62,8 @@ in
 
         # NixOS の既定のセッションは組が gnome にしている。変えるなら: services.displayManager.defaultSession = "strata-hyprland";
         # その他の例: services.openssh.enable = true;
+        # 自分の input (flake.nix の inputs に足したもの) の module を読むなら、このファイルの先頭の引数に inputs を足して:
+        # imports = [ ../hardware-configuration.nix inputs.private.nixosModules.default ];
       };
   };
 }

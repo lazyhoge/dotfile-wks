@@ -20,6 +20,9 @@
 | `strata.secureBootShim.{loaderDirs,pkiBundle,configurationLimit}`・`strata.git.signingKey`・`strata.hyprland.{terminal,browser,fileManager}` | 同じ名前のまま。機械の aspect の `nixos`・ユーザの aspect の `homeManager` に書く |
 | `homeConfigurations.{nixos,genericLinux}`・`nix run .#switch` が `/etc/NIXOS` で選ぶ | `homeConfigurations."<ユーザ>@<ホスト名>"`。`strata.hostOs` は home の aspect に書く。`nix run .#switch` が `$USER@$(hostname)` の出力を当てる (`STRATA_HOST_OS` は無くなった) |
 | `nixosModules.default`・`homeModules.default` (全機能を読む) | 無くなった (並べた機能だけが読まれる) |
+| `mkHost { hostname = "<名前>"; }` で、`networking.hostName` を出力名と別にしたい | `den.hosts.<system>.<出力名> = { hostName = "<ホスト名>"; };` (例は `den/example.nix`) |
+| `mkHome { homeDirectory = "<場所>"; }` (既定の `/home/<ユーザ>` 以外) | ユーザの aspect の `homeManager` に `home.homeDirectory = lib.mkForce "<場所>";` (既定は `den.batteries.define-user` が決める) |
+| `modules = [ inputs.private.nixosModules.default ]` (自分の input の module) | `den/` のファイルの引数に `inputs` を足し、aspect の `nixos`・`homeManager` の `imports = [ inputs.private.<…> ];` に書く (input の足し方は `flake.nix` のコメント) |
 
 - 出力 `nixosModules`・`homeModules`・`lib.mkHost`・`lib.mkHome` と、`nixosConfigurations.parts-only`・`homeConfigurations.parts-only`・`apps.gen-provided` は無くなりました。`lib.mkSessionEntry`・`lib.denTools`・`lib.denBasePackages` は残り、`denModules.{default,base}` が増えました
 - 置き場: `core/`・`features/`・`profiles/` は無くなり、`den/_core/`・`den/features/`・`den/profiles/` になりました。機能の `enable` の option は無く、並べるだけで有効です
@@ -27,7 +30,8 @@
 - `strata.core` (仕組み) は組 (`minimal`・`cli`・`desktop-hyprland`) が持ちます。組を使わず機能だけを並べるときは、機械・ユーザの aspect に `strata.core` も並べます
 - ひな形 `templates.home`・`templates.host` は `flake.nix` と `den/` (`home.nix`・`host.nix`) になりました。`CHANGE-ME` が残っていると評価が止まるのは同じです (ホスト名・ユーザ名は仕組みの assertion、git の名前とメールは `strata.git` の assertion)
 - 組が提供するものの一覧 `docs/provided.md` と検査 `provided-up-to-date` は、`docs/den-reach.md` に寄せて無くなりました
-- 例の機械 (`example-host-den`・`example-host-den-bare`) と home (`example-user@example-host-den`・`example-user@example-ubuntu`) の生成物は変わりません (確かめた)。適用の時点の検査などの文言は den の言い方に変わりました
+- den の形どうしでは、例の機械 (`example-host-den`・`example-host-den-bare`) と home (`example-user@example-host-den`・`example-user@example-ubuntu`) の生成物は、この切り替えの前後で変わりません (確かめた)
+- **今までの形 (`mkHost`・`mkHome`) から書き直した flake では**: 機械 (OS) の生成物は、同じ中身を書けば同一になります (toplevel の drvPath が同じ。書き直しで落としたものが無いことの確かめに使えます)。home の生成物は同一になりません。変わるのは `home.packages` の並び (機能を読む順が、名前順から `includes` の順になる)・フォントの設定の並び・案内の文言 (`hyprland.conf` のコメント・`strata-hyprland-session`・`strata-fcitx5-config-drift`・`strata-host-os-check`・`strata-host-stamp-check`) で、パッケージの集合と、`home.file`・`xdg.configFile` の名前の集合は同じです
 
 ### 変えたもの (層の間の食い違いの検知。docs/design.md の D4・D5)
 
