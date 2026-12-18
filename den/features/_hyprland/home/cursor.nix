@@ -33,7 +33,7 @@ in
     home.pointerCursor = {
       name = "Nordzy-cursors";
       package = cursorPackage;
-      size = 24;
+      size = config.strata.hyprland.cursorSize;
       gtk.enable = true;
       x11.enable = true;
     };
@@ -58,7 +58,7 @@ in
     # NixOS 側で programs.dconf.enable = true (den/features/gnome.nix)。
     dconf.settings."org/gnome/desktop/interface" = {
       cursor-theme = "Nordzy-cursors";
-      cursor-size = 24;
+      cursor-size = config.strata.hyprland.cursorSize;
     };
   };
 }

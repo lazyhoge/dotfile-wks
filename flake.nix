@@ -182,6 +182,41 @@
             "端末の既定が kitty" = h.config.home.sessionVariables.TERMINAL == "kitty";
           };
         };
+        # 値の口 (カーソルの大きさ・waybar の CSS) が生成物に出ること。上に重ねる書き方 (extraConfig の順・waybar のモジュールの位置・rofi の端末の上書き) が効くこと
+        hyprland-tuned = {
+          home = "alice@home-hyprland-tuned";
+          expect =
+            h:
+            let
+              hc = h.config;
+              conf = hc.wayland.windowManager.hyprland.extraConfig;
+            in
+            {
+              "カーソルの大きさが env・hyprctl・pointerCursor・dconf に出る" =
+                homeLib.hasInfix "env = XCURSOR_SIZE,48\n" conf
+                && homeLib.hasInfix "env = HYPRCURSOR_SIZE,48\n" conf
+                && homeLib.hasInfix "hyprctl setcursor Nordzy-cursors 48\n" conf
+                && hc.home.pointerCursor.size == 48
+                && hc.dconf.settings."org/gnome/desktop/interface".cursor-size == 48;
+              "waybar の CSS の末尾に足される" =
+                homeLib.hasSuffix "#custom-tuned { color: red; }\n" hc.programs.waybar.style;
+              "waybar のモジュールが network と powermenu の間に入る" =
+                hc.programs.waybar.settings.mainBar.modules-right == [
+                  "pulseaudio"
+                  "memory"
+                  "cpu"
+                  "temperature"
+                  "network"
+                  "custom/tuned"
+                  "custom/powermenu"
+                  "tray"
+                ];
+              "既定の順の塊は monitor= の後・monitors.conf を読む前に入る" =
+                homeLib.hasInfix "monitor=,preferred,auto,1\n# tuned-monitor\n# nwg-displays" conf;
+              "mkAfter の塊は末尾に入る" = homeLib.hasSuffix "resizewindow\n\n# tuned-after" conf;
+              "rofi の端末を上書きできる" = hc.programs.rofi.terminal == "tuned-terminal";
+            };
+        };
       };
       profileChecks =
         homeLib.mapAttrs' (

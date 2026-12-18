@@ -76,10 +76,15 @@ in
         # 26.05 で target (単数・文字列) は targets (複数・リスト) になった。
         targets = [ "hyprland-session.target" ];
       };
-      # CSS の実体は同ディレクトリの style.css
-      style = ./style.css;
-      settings = [
-        {
+      # CSS の実体は同ディレクトリの style.css。上に重ねる側の足す分 (strata.hyprland.waybarExtraStyle) があるときだけ、style.css の末尾に足した文字列にする
+      style =
+        if config.strata.hyprland.waybarExtraStyle == "" then
+          ./style.css
+        else
+          builtins.readFile ./style.css + config.strata.hyprland.waybarExtraStyle;
+      # 設定は属性の形 (mainBar) で書く。リストの形だと、上に重ねる側が同じバーの設定を足せない (リストは別のバーが増える)。
+      # waybar の設定ファイルは home-manager が属性の値を並べて同じ JSON にする。
+      settings.mainBar = {
           "layer" = "top";
           "position" = "top";
           # mpd / custom/cava-internal / backlight は載せない。
@@ -92,15 +97,20 @@ in
           modules-center = [
             "clock"
           ];
-          modules-right = [
+          modules-right = lib.mkMerge [
+            (lib.mkBefore [
             "pulseaudio"
             # システムの監視はひとまとまりに置く。どれを押しても btop が開く (→ sysmon)。
             "memory"
             "cpu"
             "temperature"
             "network"
+            ])
+            # 前の塊は lib.mkBefore、末尾の 2 つは lib.mkAfter。上に重ねる側が、既定の順 (1000) で足したモジュールが network と powermenu の間に入る
+            (lib.mkAfter [
             "custom/powermenu"
             "tray"
+            ])
           ];
           # on-click のコマンドは絶対パスで書く。waybar は /bin/sh -c で起動するため
           # PATH に依存すると、名前が変わったり未導入だったときに無反応になるだけで
@@ -194,8 +204,7 @@ in
             "icon-size" = 15;
             "spacing" = 5;
           };
-        }
-      ];
+        };
     };
   };
 }

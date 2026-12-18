@@ -26,7 +26,8 @@ in
     ./config.nix
   ];
 
-  # Hyprland の設定 (キーバインド・環境変数) が名指しするアプリ。入れる部品は別 (strata.browser など) で、ここは起動する名前だけを決める
+  # Hyprland の設定の値の口。名指しするアプリ (入れる部品は別 (strata.browser など) で、ここは起動する名前だけを決める)・カーソルの大きさ・waybar の CSS に足す分。
+  # 上に重ねる側は、これ以外は home-manager の option の合成で足す (README の「上に重ねる書き方」)
   options.strata.hyprland = {
     terminal = lib.mkOption {
       type = lib.types.str;
@@ -42,6 +43,16 @@ in
       type = lib.types.str;
       default = "nautilus";
       description = "Super+F で開くファイラのコマンド名。";
+    };
+    cursorSize = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 24;
+      description = "カーソルの大きさ。Hyprland の env (XCURSOR_SIZE・HYPRCURSOR_SIZE)・hyprctl setcursor・home.pointerCursor・GTK の設定に効く。";
+    };
+    waybarExtraStyle = lib.mkOption {
+      type = lib.types.lines;
+      default = "";
+      description = "waybar の CSS (style.css) の末尾に足す CSS。programs.waybar.style は path か文字列のどちらか 1 つしか取れず、上に重ねる側が足せないための口。空なら style.css をそのまま使う。";
     };
   };
 

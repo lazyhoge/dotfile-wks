@@ -189,6 +189,8 @@ den の aspect が、機能 (`den/features/<名前>.nix`) と組 (`den/profiles/
 | `strata.secureBootShim.configurationLimit` | OS | `5` | ESP に残す世代数 |
 | `strata.git.signingKey` | home | `null` | git の SSH 署名に使う公開鍵のパス。null なら署名しない |
 | `strata.hyprland.{terminal,browser,fileManager}` | home | `kitty`・`vivaldi`・`nautilus` | Hyprland が名指しするアプリ。キーバインド (Super+Q・B・F) と環境変数 `TERMINAL`・`BROWSER` に効く |
+| `strata.hyprland.cursorSize` | home | `24` | カーソルの大きさ。Hyprland の `env` (`XCURSOR_SIZE`・`HYPRCURSOR_SIZE`)・`hyprctl setcursor`・`home.pointerCursor`・GTK の設定に効く |
+| `strata.hyprland.waybarExtraStyle` | home | `""` | waybar の CSS (`style.css`) の末尾に足す CSS。空なら `style.css` のまま (`programs.waybar.style` は 1 つしか取れず、上に重ねる側が足せないための口) |
 
 ESP の場所は `boot.loader.efi.efiSysMountPoint` で決めます (機械の aspect の `nixos` に書く)。
 nix の gc などの値は `trusted-users` (リスト型で、利用者の値に足し合わさる) を除いて `lib.mkDefault` です。利用者の設定で上書きできます。flakes の有効化は `strata.core` が持ち、押しつけます。
@@ -228,6 +230,7 @@ nix の gc などの値は `trusted-users` (リスト型で、利用者の値に
 | home | `includes` に `strata.desktop-apps` | 画面のアプリ (VS Code・drawio・remmina。VS Code は unfree) |
 | home | `strata.git.signingKey = "…";` | git の SSH 署名。既定は null (署名しない)。組は鍵のパスを決めない |
 | home | `strata.hyprland.{terminal,browser,fileManager}` | Hyprland が名指しするアプリ (既定は `kitty`・`vivaldi`・`nautilus`) |
+| home | `strata.hyprland.{cursorSize,waybarExtraStyle}` | カーソルの大きさ (既定 24)・waybar の CSS に足す分 (既定は空) |
 
 ```nix
 # 機械の aspect: 標準のデスクトップ (GNOME) に、Hyprland の項目と zsh を足す
@@ -298,6 +301,13 @@ OS の分は機械の aspect が、home の分はユーザの aspect が選ぶ�
 - **デスクトップの中身は home の分**が持ちます。Hyprland 本体の設定・portal・polkit の確認ダイアログ (`hyprpolkitagent`)・waybar などです。portal の窓口と裏方は `systemd.user.packages` で `~/.local/share/systemd/user` に置くので、NixOS でも Ubuntu でも Nix のものが動きます
 - **ログイン画面の項目は版を持ちません。** `Exec` は起動役 (`strata-hyprland-launch`) の絶対パス 1 つだけで、起動役はユーザの home-manager の現在の世代の `strata-hyprland-session` (`~/.local/state/home-manager/gcroots/current-home/home-path/bin/`) を起動するだけです。`Exec` に引用符や空白を入れないのは、GDM がそれで黙って既定のセッションに落ちるためです。Hyprland の版は home が決め、OS の側は home の更新に追従しません。`strata-hyprland-session` は、Nix と home-manager の環境を読み、`SSH_AUTH_SOCK` が空か配布元の gpg-agent の既定の受付なら gcr の受付に付け替えて、`start-hyprland` を起動します
 - `NIXOS_OZONE_WL=1` は Hyprland の `env` で渡します (GNOME のセッションには効かせないため)
+
+**上に重ねる書き方** (機械ごとの分は、`strata.hyprland` を `includes` に持つ自分の機能に書く):
+
+- 値の口は上の表の `strata.hyprland.*` だけです。それ以外は home-manager の option の合成で足します (`wayland.windowManager.hyprland.extraConfig`・`programs.waybar.settings.mainBar`・`home.packages`・`home.sessionVariables` など)
+- `extraConfig` の順は `lib.mkOrder` で決まります。strata の分は 2 つの塊 (900: 既定の `monitor=` まで、1100: GUI の `monitors.conf` を読む行から後) で、**既定の順 (1000) で書いた分は 2 つの間に入ります** (モニタの定義を、既定の `monitor=` の後・`monitors.conf` の前に置くため)。キーバインドなど `$mainMod` を使う分は `lib.mkAfter` で末尾に足します (`$mainMod` は strata の塊で定義されます)
+- waybar は `settings.mainBar` の属性の形です (リストの形で足すと別のバーが増えます)。`modules-right` は strata の分が `lib.mkBefore` (`network` まで)・`lib.mkAfter` (`custom/powermenu`・`tray`) なので、既定の順で足したモジュールは `network` と `custom/powermenu` の間に入ります。CSS は `strata.hyprland.waybarExtraStyle` に書きます
+- rofi の端末は `programs.rofi.terminal` に書けば上書きできます (strata の値は `lib.mkDefault`)
 
 GNOME は残るので、ログイン画面 (GDM) の歯車でセッションを `Hyprland (strata)` に切り替えてください。歯車は、ユーザを選んでパスワードを打つ画面になってから右下に出ます (ユーザの一覧の画面には出ません)。
 

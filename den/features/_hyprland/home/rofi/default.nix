@@ -14,7 +14,7 @@
       # 出さないため、コンポジタ側から閉じる手段が無かった。そのため
       # rofi-wayland を明示していたが、26.05 で本家に統合されて pkgs.rofi が
       # Wayland ネイティブになったので、指定そのものが不要になった。
-      terminal = "${pkgs.kitty}/bin/kitty";
+      terminal = lib.mkDefault "${pkgs.kitty}/bin/kitty";
       # テーマの実体は同ディレクトリの theme.rasi だけ。以前はこれと別に
       # home.file で ~/.config/rofi/theme.rasi を直書きしており、そちらが
       # ~/.local/share/rofi/themes/ に置かれるこのファイルを隠していた。

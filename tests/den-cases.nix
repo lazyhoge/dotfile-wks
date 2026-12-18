@@ -13,6 +13,7 @@
 #   t-feature-<名前>           仕組みと、OS の分を持つ機能を 1 つだけ並べた機械 (機能ごと)
 # home (genericLinux。activationPackage を評価する)
 #   alice@home-cli・alice@home-desktop-hyprland  組
+#   alice@home-hyprland-tuned  組 desktop-hyprland に、Hyprland の値の口 (カーソルの大きさ・waybar の CSS) と、上に重ねる書き方 (順・waybar のモジュール・rofi の端末) を足した home
 #   alice@home-core-only       仕組みだけ
 #   alice@home-all             home の分を持つ機能を全部並べた home
 #   alice@home-feature-<名前>  仕組みと、home の分を持つ機能を 1 つだけ並べた home (機能ごと)
@@ -76,6 +77,7 @@ let
   homes = {
     home-cli = [ strata.cli ];
     home-desktop-hyprland = [ strata.desktop-hyprland ];
+    home-hyprland-tuned = [ strata.desktop-hyprland ];
     home-core-only = [ strata.core ];
     home-all = [ strata.core ] ++ map (n: strata.${n}) homeFeatures;
   }
@@ -117,6 +119,32 @@ in
               programs.git.settings.user = {
                 name = "Alice";
                 email = "alice@example.invalid";
+              };
+            };
+
+            # 値の口と、上に重ねる書き方の試験 (Hyprland)。足したものが生成物に出ることを flake.nix の homeProfiles が見る。
+            # 中身は試験用の仮の値 (私的な値は入れない)
+            "alice@home-hyprland-tuned" = {
+              includes = [ strata.desktop-hyprland ];
+              homeManager =
+              { lib, ... }:
+              {
+                strata.hostOs = "genericLinux";
+                strata.hyprland = {
+                  cursorSize = 48;
+                  waybarExtraStyle = "#custom-tuned { color: red; }\n";
+                };
+                programs.rofi.terminal = "tuned-terminal";
+                wayland.windowManager.hyprland.extraConfig = lib.mkMerge [
+                  "# tuned-monitor"
+                  (lib.mkAfter "# tuned-after")
+                ];
+                programs.waybar.settings.mainBar = {
+                  modules-right = [ "custom/tuned" ];
+                  "custom/tuned" = {
+                    format = "tuned";
+                  };
+                };
               };
             };
 

@@ -32,13 +32,17 @@
           '';
         }))
       ];
-      extraConfig = ''
+      # 順 (lib.mkOrder): この上に重ねる側が、既定の順 (1000) で書いたものは、下の 2 つの塊の間に入る。
+      # つまり「既定の monitor= の後、GUI の monitors.conf を読む前」。末尾に足したいものは lib.mkAfter で書く。
+      extraConfig = lib.mkMerge [
+      (lib.mkOrder 900 ''
 
         # Monitor
         # 出力名を直書きすると筐体や配線を変えたときに黙って効かなくなるため、
         # 既定は EDID の推奨モードに任せる。個別に固定したくなったら
         # `hyprctl monitors` の名前を見て下に足す。
-        monitor=,preferred,auto,1
+        monitor=,preferred,auto,1'')
+      (lib.mkOrder 1100 ''
         # nwg-displays (GUI) の書き出し先。上の宣言より後に読むので GUI の設定が勝つ。
         # Nix の管理外で再起動後も残る。固定したい値は上に移してこのファイルを空にする。
         source = ~/.config/hypr/monitors.conf
@@ -57,9 +61,9 @@
         # ほうが曖昧さが無い。XCURSOR_* は XWayland と hyprcursor 不在時の
         # フォールバック用に残す。
         env = XCURSOR_THEME,Nordzy-cursors
-        env = XCURSOR_SIZE,24
+        env = XCURSOR_SIZE,${toString config.strata.hyprland.cursorSize}
         env = HYPRCURSOR_THEME,Nordzy-hyprcursors
-        env = HYPRCURSOR_SIZE,24
+        env = HYPRCURSOR_SIZE,${toString config.strata.hyprland.cursorSize}
 
         # Electron / Chromium 系を Wayland ネイティブで起動させる。
         # nixpkgs のラッパはこの変数を見て
@@ -89,7 +93,7 @@
         # ビルドは通るのに壁紙だけ黙って出なくなる。
         exec-once = awww-daemon
         exec-once = sleep 1 && awww img ~/.config/hypr/wallpaper/sea.jpg
-        exec-once = hyprctl setcursor Nordzy-cursors 24
+        exec-once = hyprctl setcursor Nordzy-cursors ${toString config.strata.hyprland.cursorSize}
         source = ${config.home.homeDirectory}/.config/hypr/colors
         # waybar はここから起動しない。graphical-session.target に紐づく systemd
         # ユーザユニットが持つ (→ waybar/default.nix の systemd.enable)。
@@ -288,7 +292,8 @@
         bindm = $mainMod, mouse:272, movewindow
         bindm = $mainMod, mouse:273, resizewindow
         bindm = ALT, mouse:272, resizewindow
-      '';
+      '')
+      ];
     };
 
     home.file = {
