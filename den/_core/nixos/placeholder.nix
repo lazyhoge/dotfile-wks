@@ -2,7 +2,9 @@
 { config, lib, ... }:
 let
   placeholder = "CHANGE-ME";
-  left = lib.filter (n: n == placeholder) ([ config.networking.hostName ] ++ lib.attrNames config.strata.users);
+  left = lib.filter (n: n == placeholder) (
+    [ config.networking.hostName ] ++ lib.attrNames config.strata.users
+  );
 in
 {
   config.assertions = [

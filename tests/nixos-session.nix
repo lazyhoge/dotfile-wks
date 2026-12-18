@@ -7,7 +7,11 @@
 # home は tests/den-cases.nix の alice@vm-session (den で組んだ単独の home) を VM に入れ、試験の中で alice として activate してから
 # ログインさせる (単独の home-manager なので NixOS の設定には入らない。VM の Nix DB には無いので additionalPaths で入れる)。
 # 判定の項目は tests/session/verify.sh (Ubuntu の VM の試験と共有)。
-{ inputs, pkgs, denTest }:
+{
+  inputs,
+  pkgs,
+  denTest,
+}:
 let
   system = pkgs.stdenv.hostPlatform.system;
 

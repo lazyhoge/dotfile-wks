@@ -53,42 +53,36 @@ let
   };
 
   # 機械の一覧 { 名前 = includes; }。hardware などの共通は t-host-base が持つ
-  hosts =
-    {
-      t-minimal = [ strata.minimal ];
-      t-desktop-gnome = [ strata.desktop-gnome ];
-      t-desktop-gnome-hyprland = [
-        strata.desktop-gnome
-        strata.hyprland
-      ];
-      t-alice = [
-        strata.desktop-gnome
-        strata.hyprland
-        strata.wireshark
-      ];
-      t-no-firefox = [ strata.desktop-gnome ];
-      t-core-only = [ strata.core ];
-      t-all = [ strata.core ] ++ map (n: strata.${n}) nixosFeatures;
-    }
-    // lib.genAttrs (map (n: "t-feature-${n}") nixosFeatures) (
-      name: [
-        strata.core
-        strata.${lib.removePrefix "t-feature-" name}
-      ]
-    );
-  homes =
-    {
-      home-cli = [ strata.cli ];
-      home-desktop-hyprland = [ strata.desktop-hyprland ];
-      home-core-only = [ strata.core ];
-      home-all = [ strata.core ] ++ map (n: strata.${n}) homeFeatures;
-    }
-    // lib.genAttrs (map (n: "home-feature-${n}") homeFeatures) (
-      name: [
-        strata.core
-        strata.${lib.removePrefix "home-feature-" name}
-      ]
-    );
+  hosts = {
+    t-minimal = [ strata.minimal ];
+    t-desktop-gnome = [ strata.desktop-gnome ];
+    t-desktop-gnome-hyprland = [
+      strata.desktop-gnome
+      strata.hyprland
+    ];
+    t-alice = [
+      strata.desktop-gnome
+      strata.hyprland
+      strata.wireshark
+    ];
+    t-no-firefox = [ strata.desktop-gnome ];
+    t-core-only = [ strata.core ];
+    t-all = [ strata.core ] ++ map (n: strata.${n}) nixosFeatures;
+  }
+  // lib.genAttrs (map (n: "t-feature-${n}") nixosFeatures) (name: [
+    strata.core
+    strata.${lib.removePrefix "t-feature-" name}
+  ]);
+  homes = {
+    home-cli = [ strata.cli ];
+    home-desktop-hyprland = [ strata.desktop-hyprland ];
+    home-core-only = [ strata.core ];
+    home-all = [ strata.core ] ++ map (n: strata.${n}) homeFeatures;
+  }
+  // lib.genAttrs (map (n: "home-feature-${n}") homeFeatures) (name: [
+    strata.core
+    strata.${lib.removePrefix "home-feature-" name}
+  ]);
 in
 {
   config.den = {
@@ -96,68 +90,70 @@ in
       vm-session = { };
       vm-minimal = { };
     };
-    homes.${system} = lib.mapAttrs' (n: _: lib.nameValuePair "alice@${n}" { }) homes
-      // {
-        "alice@vm-session" = { };
-      };
-
-    aspects = lib.recursiveUpdate (
-      lib.mapAttrs (_: includes: {
-        includes = [ den.aspects.t-host-base ] ++ includes;
-      }) hosts
-      // lib.mapAttrs' (
-        n: includes:
-        lib.nameValuePair "alice@${n}" {
-          inherit includes;
-          homeManager.strata.hostOs = "genericLinux";
-        }
-      ) homes
-      // {
-        t-host-base = hostBase;
-
-        # 試験の home に共通の値 (home の分は、ユーザの aspect と home 自身の aspect が持つ)
-        alice.includes = [ den.batteries.define-user ];
-        alice.homeManager = {
-          home.stateVersion = "26.05";
-          programs.git.settings.user = {
-            name = "Alice";
-            email = "alice@example.invalid";
-          };
-        };
-
-        # VM 試験の機械 vm-session に当てる home (NixOS の上。alice が activate する)
-        "alice@vm-session" = {
-          includes = [
-            strata.cli
-            strata.desktop-hyprland
-            strata.desktop-apps
-          ];
-          homeManager.strata.hostOs = "nixos";
-        };
-
-        # VM 試験の機械 (hardware なし。VM は自分の hardware を持つ)
-        vm-session = {
-          includes = [
-            strata.desktop-gnome
-            strata.hyprland
-          ];
-          nixos = {
-            system.stateVersion = "26.05";
-            strata.users.alice.admin = true;
-            strata.users.bob = { };
-          };
-        };
-        vm-minimal = {
-          includes = [ strata.minimal ];
-          nixos = {
-            system.stateVersion = "26.05";
-            strata.users.alice = { };
-          };
-        };
-      }
-    ) {
-      # 組 desktop-gnome から firefox を外す (den の excludes)
-      t-no-firefox.excludes = [ strata.firefox ];
+    homes.${system} = lib.mapAttrs' (n: _: lib.nameValuePair "alice@${n}" { }) homes // {
+      "alice@vm-session" = { };
     };
+
+    aspects =
+      lib.recursiveUpdate
+        (
+          lib.mapAttrs (_: includes: {
+            includes = [ den.aspects.t-host-base ] ++ includes;
+          }) hosts
+          // lib.mapAttrs' (
+            n: includes:
+            lib.nameValuePair "alice@${n}" {
+              inherit includes;
+              homeManager.strata.hostOs = "genericLinux";
+            }
+          ) homes
+          // {
+            t-host-base = hostBase;
+
+            # 試験の home に共通の値 (home の分は、ユーザの aspect と home 自身の aspect が持つ)
+            alice.includes = [ den.batteries.define-user ];
+            alice.homeManager = {
+              home.stateVersion = "26.05";
+              programs.git.settings.user = {
+                name = "Alice";
+                email = "alice@example.invalid";
+              };
+            };
+
+            # VM 試験の機械 vm-session に当てる home (NixOS の上。alice が activate する)
+            "alice@vm-session" = {
+              includes = [
+                strata.cli
+                strata.desktop-hyprland
+                strata.desktop-apps
+              ];
+              homeManager.strata.hostOs = "nixos";
+            };
+
+            # VM 試験の機械 (hardware なし。VM は自分の hardware を持つ)
+            vm-session = {
+              includes = [
+                strata.desktop-gnome
+                strata.hyprland
+              ];
+              nixos = {
+                system.stateVersion = "26.05";
+                strata.users.alice.admin = true;
+                strata.users.bob = { };
+              };
+            };
+            vm-minimal = {
+              includes = [ strata.minimal ];
+              nixos = {
+                system.stateVersion = "26.05";
+                strata.users.alice = { };
+              };
+            };
+          }
+        )
+        {
+          # 組 desktop-gnome から firefox を外す (den の excludes)
+          t-no-firefox.excludes = [ strata.firefox ];
+        };
   };
 }

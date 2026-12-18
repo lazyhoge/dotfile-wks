@@ -343,7 +343,9 @@
 
           eval-home-nixos =
             let
-              drvPath = builtins.unsafeDiscardStringContext exHomes."example-user@example-host-den".activationPackage.drvPath;
+              drvPath =
+                builtins.unsafeDiscardStringContext
+                  exHomes."example-user@example-host-den".activationPackage.drvPath;
             in
             pkgs.runCommand "eval-home-nixos" { } ''
               echo ${drvPath} > $out
@@ -351,7 +353,9 @@
 
           eval-home-generic-linux =
             let
-              drvPath = builtins.unsafeDiscardStringContext exHomes."example-user@example-ubuntu".activationPackage.drvPath;
+              drvPath =
+                builtins.unsafeDiscardStringContext
+                  exHomes."example-user@example-ubuntu".activationPackage.drvPath;
             in
             pkgs.runCommand "eval-home-generic-linux" { } ''
               echo ${drvPath} > $out
@@ -365,7 +369,9 @@
 
           # 機能を 1 つだけ並べた機械・home が、機能ごとに評価できる (仕組みと機能 1 つだけ。評価だけ)。
           feature-each-alone = evalCheck "feature-each-alone" {
-            nixos = homeLib.genAttrs nixosFeatures (n: drvOf nixosT."t-feature-${n}".config.system.build.toplevel);
+            nixos = homeLib.genAttrs nixosFeatures (
+              n: drvOf nixosT."t-feature-${n}".config.system.build.toplevel
+            );
             home = homeLib.genAttrs homeFeatures (n: drvOf homesT."alice@home-feature-${n}".activationPackage);
           };
 
@@ -407,7 +413,8 @@
             let
               ok = x: (builtins.tryEval (builtins.unsafeDiscardStringContext x)).success;
               host =
-                mod: ok (nixosT.t-minimal.extendModules { modules = [ mod ]; }).config.system.build.toplevel.drvPath;
+                mod:
+                ok (nixosT.t-minimal.extendModules { modules = [ mod ]; }).config.system.build.toplevel.drvPath;
               home =
                 mod: ok (homesT."alice@home-cli".extendModules { modules = [ mod ]; }).activationPackage.drvPath;
             in
@@ -476,7 +483,6 @@
                 cp "$f" $out
               '';
 
-
           # strata-setup-host (NixOS 以外の OS の側の用意) を、置き先を一時ディレクトリに差し替えて走らせる。
           # 項目と印ができ、2回走らせても結果が同じ。
           setup-host =
@@ -515,14 +521,11 @@
                 touch $out
               '';
 
-
           # NixOS の構成が置く印 (environment.etc."strata/host.json") に、有効な機能 (hyprland) が入っている。
           # Hyprland を選んでいない構成 (組 desktop-gnome だけ) では入っていない。
           nixos-host-stamp =
             let
-              features =
-                host:
-                (builtins.fromJSON host.config.environment.etc."strata/host.json".text);
+              features = host: (builtins.fromJSON host.config.environment.etc."strata/host.json".text);
               on = features nixosT.t-alice;
               off = features nixosT.t-desktop-gnome;
               nixosConfig = nixosT.t-alice.config;
@@ -543,7 +546,6 @@
               ]
             else
               throw "NixOS の印 (/etc/strata/host.json) の features が、有効な機能と合わない";
-
 
           # 適用の時点の印の検査 (den/_core/home/host-os.nix の activation と同じ mkStampCheck) を、実際に走らせる。
           # 足りる印では何も言わず 0。足りない印・印が無い・contract が違うときは警告を出して 0。strict では非 0。
@@ -640,7 +642,6 @@
               [ -z "$msg" ]
               touch $out
             '';
-
 
           # 仕組み (den/_core/) は中身の名前を知らない: den/_core/ だけを store に写した木から module を読み、機械・home が評価できる。
           # features/ を import していれば、写した木に無いので評価が落ちる。
@@ -829,7 +830,6 @@
                 echo ${homeLib.escapeShellArg (builtins.toJSON { inherit on off; })} > $out
               '';
 
-
           # home が置く wezterm の設定を Lua で実行し、エラーにならず表 (config) を返すことを確かめる
           # (extraConfig だけで config.font に書くと、config が未定義で起動のたびに落ちた。2026-12-17 の実機)。
           # wezterm 本体はサンドボックスでエラーを出さないので使わず、`require 'wezterm'` を空の代役にする
@@ -850,7 +850,6 @@
               lua ${stub}
               cp ${lua} $out
             '';
-
 
           # repo の中身を走査して、秘密情報らしい文字列が無いことを確かめる。
           gitleaks = pkgs.runCommand "gitleaks" { nativeBuildInputs = [ pkgs.gitleaks ]; } ''
