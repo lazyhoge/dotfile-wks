@@ -44,6 +44,7 @@ let
         tree = treeOfCase c;
         inherit (c) declared;
         allow = c.allow or [ ];
+        extraFileArgs = c.extraFileArgs or [ ];
       };
     in
     {
@@ -136,6 +137,9 @@ let
     "機械 own-os-host のユーザ own-os-user" = [ "user-own-os" ];
     "home ok-user@elsewhere (x86_64-linux)" = [ ];
     "home bad-user@elsewhere (x86_64-linux)" = [ "home-missing" ];
+    # ユーザの aspect (den.aspects.<ユーザ名>) が無い home。落ちず、home 自身の aspect だけを見る
+    "home no-user-aspect@elsewhere (x86_64-linux)" = [ ];
+    "home desktop (x86_64-linux)" = [ ];
   };
   reachEntities = reach.entities {
     den = fxDen;

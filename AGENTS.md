@@ -61,7 +61,7 @@ nix run .#new-profile -- <名前>                                   # den/profil
 仕組み (`strata.core`) の口を使う機能は、組を通して core を得る。**組を使わず機能だけを並べるとき**は、機械・ユーザの aspect に `strata.core` も並べる。
 同じ aspect が複数の道から並んでも (機械の aspect と組の両方など)、den が 1 つにまとめる (二重に宣言されない。手元で確かめた 2026-12-18)。
 
-使う側 (別の flake) は `inputs.strata.lib.denTools { … }` で同じ検査とひな形を自分の `den/` に持てる。使い方は `den-tools/default.nix` の冒頭と `tests/den-consumer/*/modules/checks.nix`。
+使う側 (別の flake) は `inputs.strata.lib.denTools { … }` で同じ検査とひな形を自分の `den/` に持てる。自分の den の評価に追加の引数 (例: `username`) を渡しているなら、`extraFileArgs = [ "username" ];` で機能のファイルが受け取ってよい名前に足す。使い方は `den-tools/default.nix` の冒頭と `tests/den-consumer/*/modules/checks.nix`。
 ひな形は `nix run strata#new-feature -- <名前> --home --ns <自分の namespace> --root <den/ のある所>` でも作れる。
 使う側の flake の最小の形は `templates/` (home・host) と `tests/den-consumer/`。`inputs.strata.denModules.default` を足すだけで、namespace の取り込み・移行用の既定・単独の home の既定・`nix run .#switch` が入る。
 

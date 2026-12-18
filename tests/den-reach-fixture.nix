@@ -39,6 +39,9 @@ in
   den.homes.${sys} = {
     "ok-user@elsewhere" = { };
     "bad-user@elsewhere" = { };
+    # ユーザの aspect が無い home (home 自身の aspect だけ)。@ を含まない名前の home も
+    "no-user-aspect@elsewhere" = { };
+    desktop = { };
   };
 
   den.aspects.ok-host.includes = [
@@ -67,6 +70,9 @@ in
     fx.home-only
     fx.os-only
   ];
+  den.aspects."no-user-aspect@elsewhere".includes = [ fx.home-only ];
+  den.aspects.desktop.includes = [ fx.home-only ];
+
   den.aspects.own-os-user = {
     includes = [ fx.home-only ];
     nixos = { };

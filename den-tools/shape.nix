@@ -26,7 +26,7 @@ let
 
   rules = {
     file-name = "ファイル名は小文字・数字・ハイフンだけ (`<名前>.nix`)。ディレクトリは未対応 (補助は `_` で始める)";
-    file-args = "ファイルが受け取る引数は lib・<namespace>・den・inputs だけ (specialArgs に頼らない)";
+    file-args = "ファイルが受け取る引数は lib・<namespace>・den・inputs (と、denTools の extraFileArgs に渡した名前) だけ (specialArgs に頼らない)";
     file-defines-one = "ファイルは <namespace>.<ファイル名の stem> だけを定義する";
     declared-without-file = "namespace に aspect があるのに、対応するファイルが無い (別の場所で定義している)";
     file-without-aspect = "ファイルがあるのに、namespace にその aspect が無い";
@@ -43,10 +43,12 @@ let
 
   # 文字列の検査。規則 id -> 行ごとの正規表現 (builtins.match は全体に当てるので前後に .* を付ける)
   nameWord = "(hostName|host\\.name|user\\.name|userName)";
+  # 語の境界で当てる (前後が英数字・_・-・' でないときだけ。nixosConfigurations の中の osConfig などに当てない)
+  wordRe = w: "(.*[^A-Za-z0-9_'-])?${w}([^A-Za-z0-9_'-].*)?";
   patterns = {
-    specialArgs = [ ".*specialArgs.*" ];
-    user-aspects = [ ".*user-aspects.*" ];
-    osConfig = [ ".*osConfig.*" ];
+    specialArgs = [ (wordRe "specialArgs") ];
+    user-aspects = [ (wordRe "user-aspects") ];
+    osConfig = [ (wordRe "osConfig") ];
     name-branch = [
       ".*${nameWord}[ \t]*(==|!=).*"
       ".*(==|!=)[ \t]*[A-Za-z0-9_.]*${nameWord}.*"
@@ -130,6 +132,8 @@ let
       tree,
       declared,
       allow ? [ ],
+      # 使う側が自分の den の評価に渡している追加の引数 (例: username)。機能のファイルが受け取ってよい名前
+      extraFileArgs ? [ ],
     }:
     let
       entries = lib.filter (e: !isAux e.name) (tree.features ++ tree.profiles ++ tree.core);
@@ -146,7 +150,8 @@ let
         ${ns} = nsStub;
         den = thrower "den";
         inputs = thrower "inputs";
-      };
+      }
+      // lib.genAttrs extraFileArgs thrower;
 
       perEntry =
         e:

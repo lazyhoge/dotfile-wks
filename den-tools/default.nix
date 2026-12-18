@@ -7,6 +7,7 @@
 #     namespace = "mine";         # 自分の namespace の名前 (strata 以外でもよい)
 #     root = ./den;               # features/・profiles/・core.nix を置いている所 (flake の木の中の path)
 #     allow = [ { file; rule; reason; } ];   # 形の検査の例外 (理由つき。無ければ [ ])
+#     extraFileArgs = [ "username" ];   # 自分の den の評価に渡している追加の引数 (機能のファイルが受け取ってよい名前。無ければ [ ])
 #     nixos = ...;                # nixosConfigurations (届き方の一覧のパッケージ用。無ければ { })
 #     homes = ...;                # homeConfigurations (同上)
 #     reachDoc = ./docs/den-reach.md;        # 届き方の一覧 (あれば、古いと検査が落ちる。無ければ一覧の検査はしない)
@@ -38,6 +39,7 @@ in
   namespace,
   root,
   allow ? [ ],
+  extraFileArgs ? [ ],
   nixos ? { },
   homes ? { },
   reachDoc ? null,
@@ -56,7 +58,7 @@ let
   shapeViolations = shape.violations {
     ns = namespace;
     tree = shape.treeOf root;
-    inherit declared allow;
+    inherit declared allow extraFileArgs;
   };
   entities = reach.entities {
     inherit den;

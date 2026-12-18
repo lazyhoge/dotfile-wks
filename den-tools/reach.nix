@@ -157,7 +157,8 @@ in
     }:
     let
       idsOf = e: map (a: a.identity) e.aspects;
-      userAspect = u: den.aspects.${u};
+      # ユーザの aspect は無いことがある (単独の home の home 自身の aspect だけの構成)。無ければ空 (home 自身の aspect だけを見る)
+      userAspect = u: lib.optional (den.aspects ? ${u}) den.aspects.${u};
       hostEntries = lib.concatMap (
         h:
         let
@@ -188,7 +189,7 @@ in
           // analyze {
             inherit namespaces;
             role = "home";
-            roots = [ (userAspect u) ];
+            roots = userAspect u;
             resolvedIds = ids;
           }
         ) (lib.attrNames h.e.users)
@@ -203,10 +204,7 @@ in
         // analyze {
           inherit namespaces;
           role = "home";
-          roots = [
-            h.e.aspect
-            (userAspect h.e.userName)
-          ];
+          roots = [ h.e.aspect ] ++ userAspect h.e.userName;
           resolvedIds = idsOf h.e;
         }
       ) (kindsOf (den.homes or { }));

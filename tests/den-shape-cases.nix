@@ -171,6 +171,35 @@ in
     features = f1 ''{ strata.foo.nixos = { lib, host, ... }: lib.mkIf (lib.elem host.name [ "a" ]) { }; }'';
     expect = [ "name-branch" ];
   }
+  # 語の境界: nixosConfigurations の中の osConfig・extraSpecialArgs・別の語の中の user-aspects は誤検出しない
+  {
+    name = "word-boundary-no-false-positive";
+    declared = [ "foo" ];
+    features = f1 ''
+      { strata.foo.nixos = { x = "inputs.self.nixosConfigurations"; y = "extraSpecialArgs"; z = "my-user-aspects-x"; }; }
+    '';
+    expect = [ ];
+  }
+  {
+    name = "word-boundary-still-detects";
+    declared = [ "foo" ];
+    features = f1 ''{ strata.foo.homeManager = { osConfig, ... }: { x = "specialArgs"; y = "den.batteries.user-aspects"; }; }'';
+    expect = [ "osConfig" "specialArgs" "user-aspects" ];
+  }
+  # --- 追加の引数 (denTools の extraFileArgs) ---
+  {
+    name = "extra-file-args-allowed";
+    declared = [ "foo" ];
+    features = f1 "{ username, ... }: { strata.foo.homeManager = { home.username = username; }; }";
+    extraFileArgs = [ "username" ];
+    expect = [ ];
+  }
+  {
+    name = "extra-file-args-not-listed";
+    declared = [ "foo" ];
+    features = f1 "{ username, ... }: { strata.foo.homeManager = { home.username = username; }; }";
+    expect = [ "file-args" ];
+  }
   # --- 例外の一覧 ---
   {
     name = "allow-with-reason";
