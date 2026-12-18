@@ -64,7 +64,10 @@ let
                     # 手元の可変なディレクトリを使いたいときは STRATA_FLAKE=<path> で上書きする。
                     flake="''${STRATA_FLAKE:-${inputs.self}}"
                     name="''${USER:-$(id -un)}@$(hostname)"
-                    names="$(nix eval --json "$flake#homeConfigurations" --apply builtins.attrNames 2>/dev/null || true)"
+                    if ! names="$(nix eval --json "$flake#homeConfigurations" --apply builtins.attrNames)"; then
+                      echo "strata-switch: $flake#homeConfigurations を評価できない (上のエラーを見る)" >&2
+                      exit 1
+                    fi
                     case "$names" in
                       *"\"$name\""*) ;;
                       *)

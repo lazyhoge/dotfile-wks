@@ -51,13 +51,6 @@ greet="$(nix eval --raw "${ov[@]}" "$home#homeConfigurations.\"example-user@exam
 none="$(nix eval --raw "${ov[@]}" "$home#homeConfigurations.\"example-user@example-host-den\".config.home.sessionVariables.EXAMPLE_GREETING" 2>/dev/null || true)"
 [ -z "$none" ] && echo "同じ: 私的な機能を足していない home には載らない" || { echo "違う: 足していない home に載った ($none)"; fail=1; }
 
-# nix run .#switch (denModules.default が出す入口): $USER@$(hostname) の出力が無いと、ある出力名の一覧を出して止まる
-sw_out="$(USER=nobody-such nix run "${ov[@]}" "$home#switch" -- --help 2>&1 || true)"
-case "$sw_out" in
-  *"example-user@example-host-den"*"example-user@example-ubuntu"*) echo "同じ: switch は、出力が無いときにある出力名の一覧を出す" ;;
-  *) echo "違う: switch が出力名の一覧を出さなかった"; echo "$sw_out" | sed "s/^/  /"; fail=1 ;;
-esac
-
 # --- 作法の道具 (形の検査・届き方の検査・ひな形) を、使う側の namespace mine で使う ---
 sys=x86_64-linux
 tmp="$(mktemp -d)"
@@ -79,6 +72,15 @@ build_ok "home の flake の形の検査・届き方の検査・届き方の一�
 
 # ひな形: 一時の写しの上で new-feature を打ち、できたファイルが検査を通る (使う側の namespace mine。置き場は modules/)
 cp -r "$root/tests/den-consumer/home" "$tmp/home"
+
+# nix run .#switch (denModules.default が出す入口): $USER@$(hostname) の出力が無いと、ある出力名の一覧を出して止まる。
+# 評価できるよう、写しの lock を作る (strata は作業ツリー)
+(cd "$tmp/home" && nix flake lock --override-input strata "path:$root" >/dev/null 2>&1) || true
+sw_out="$(USER=nobody-such nix run "path:$tmp/home#switch" -- --help 2>&1 || true)"
+case "$sw_out" in
+  *"example-user@example-host-den"*"example-user@example-ubuntu"*) echo "同じ: switch は、出力が無いときにある出力名の一覧を出す" ;;
+  *) echo "違う: switch が出力名の一覧を出さなかった"; echo "$sw_out" | sed "s/^/  /"; fail=1 ;;
+esac
 (cd "$tmp/home" && nix run "${ov[@]}" "path:$tmp/home#new-feature" -- zz-sample --home >/dev/null 2>&1) || true
 if [ -f "$tmp/home/modules/features/zz-sample.nix" ]; then
   echo "同じ: new-feature が modules/features/zz-sample.nix を作った"
