@@ -26,7 +26,7 @@ let
 
   rules = {
     file-name = "ファイル名は小文字・数字・ハイフンだけ (`<名前>.nix`)。ディレクトリは未対応 (補助は `_` で始める)";
-    file-args = "ファイルが受け取る引数は lib・<namespace>・den・inputs (と、denTools の extraFileArgs に渡した名前) だけ (specialArgs に頼らない)";
+    file-args = "ファイルが受け取る引数は lib・<namespace>・den・inputs と、den の評価にあるほかの namespace (と、denTools の extraFileArgs に渡した名前) だけ (specialArgs に頼らない)";
     file-defines-one = "ファイルは <namespace>.<ファイル名の stem> だけを定義する";
     declared-without-file = "namespace に aspect があるのに、対応するファイルが無い (別の場所で定義している)";
     file-without-aspect = "ファイルがあるのに、namespace にその aspect が無い";
@@ -134,6 +134,9 @@ let
       allow ? [ ],
       # 使う側が自分の den の評価に渡している追加の引数 (例: username)。機能のファイルが受け取ってよい名前
       extraFileArgs ? [ ],
+      # 使う側の den の評価にある、ほかの namespace と、その aspect の名前 (例: { strata = [ "audio" … ]; })。
+      # 機能のファイルが引数に受けて、includes に並べてよい (公開の機能を土台にした上乗せ)
+      otherNamespaces ? { },
     }:
     let
       entries = lib.filter (e: !isAux e.name) (tree.features ++ tree.profiles ++ tree.core);
@@ -151,7 +154,13 @@ let
         den = thrower "den";
         inputs = thrower "inputs";
       }
-      // lib.genAttrs extraFileArgs thrower;
+      // lib.genAttrs extraFileArgs thrower
+      // lib.mapAttrs (
+        _: names:
+        lib.genAttrs names (n: {
+          name = n;
+        })
+      ) otherNamespaces;
 
       perEntry =
         e:

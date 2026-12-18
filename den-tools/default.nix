@@ -59,6 +59,10 @@ let
     ns = namespace;
     tree = shape.treeOf root;
     inherit declared allow extraFileArgs;
+    # den の評価にあるほかの namespace (使う側が取り込んだ strata など) は、機能のファイルが引数に受けてよい
+    otherNamespaces = lib.genAttrs (lib.remove namespace nss) (
+      n: lib.subtractLists shape.metaKeys (lib.attrNames den.ful.${n})
+    );
   };
   entities = reach.entities {
     inherit den;

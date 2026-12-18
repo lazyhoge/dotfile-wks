@@ -184,7 +184,11 @@ in
     name = "word-boundary-still-detects";
     declared = [ "foo" ];
     features = f1 ''{ strata.foo.homeManager = { osConfig, ... }: { x = "specialArgs"; y = "den.batteries.user-aspects"; }; }'';
-    expect = [ "osConfig" "specialArgs" "user-aspects" ];
+    expect = [
+      "osConfig"
+      "specialArgs"
+      "user-aspects"
+    ];
   }
   # --- 追加の引数 (denTools の extraFileArgs) ---
   {
@@ -198,6 +202,22 @@ in
     name = "extra-file-args-not-listed";
     declared = [ "foo" ];
     features = f1 "{ username, ... }: { strata.foo.homeManager = { home.username = username; }; }";
+    expect = [ "file-args" ];
+  }
+  # --- ほかの namespace (使う側が取り込んだ公開の機能を、自分の機能の includes に並べる) ---
+  {
+    name = "other-namespace-allowed";
+    declared = [ "foo" ];
+    features = f1 "{ pub, ... }: { strata.foo = { includes = [ pub.bar ]; nixos = { }; }; }";
+    otherNamespaces = {
+      pub = [ "bar" ];
+    };
+    expect = [ ];
+  }
+  {
+    name = "other-namespace-not-in-den";
+    declared = [ "foo" ];
+    features = f1 "{ pub, ... }: { strata.foo = { includes = [ pub.bar ]; nixos = { }; }; }";
     expect = [ "file-args" ];
   }
   # --- 例外の一覧 ---

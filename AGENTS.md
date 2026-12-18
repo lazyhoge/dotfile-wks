@@ -62,6 +62,8 @@ nix run .#new-profile -- <名前>                                   # den/profil
 同じ aspect が複数の道から並んでも (機械の aspect と組の両方など)、den が 1 つにまとめる (二重に宣言されない。手元で確かめた 2026-12-18)。
 
 使う側 (別の flake) は `inputs.strata.lib.denTools { … }` で同じ検査とひな形を自分の `den/` に持てる。自分の den の評価に追加の引数 (例: `username`) を渡しているなら、`extraFileArgs = [ "username" ];` で機能のファイルが受け取ってよい名前に足す。使い方は `den-tools/default.nix` の冒頭と `tests/den-consumer/*/modules/checks.nix`。
+
+使う側の私的な機能は、公開の機能を土台にした上乗せにできる: 機能のファイルの引数に `strata` を受け、`<自分の namespace>.<名前> = { includes = [ strata.<名前> ]; nixos = { … 自分だけの分 … }; };` と書く (機械・ユーザは自分の機能を並べるだけで、土台も入る)。上乗せは NixOS・home-manager の option の合成で足し、公開の機能の値を打ち消す `lib.mkForce` は要る所だけにする。den の評価にあるほかの namespace は、形の検査が引数として認める。
 ひな形は `nix run strata#new-feature -- <名前> --home --ns <自分の namespace> --root <den/ のある所>` でも作れる。
 使う側の flake の最小の形は `templates/` (home・host) と `tests/den-consumer/`。`inputs.strata.denModules.default` を足すだけで、namespace の取り込み・移行用の既定・単独の home の既定・`nix run .#switch` が入る。
 

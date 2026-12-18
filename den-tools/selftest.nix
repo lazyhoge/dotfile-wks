@@ -45,6 +45,7 @@ let
         inherit (c) declared;
         allow = c.allow or [ ];
         extraFileArgs = c.extraFileArgs or [ ];
+        otherNamespaces = c.otherNamespaces or { };
       };
     in
     {
