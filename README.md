@@ -299,7 +299,7 @@ OS の分は機械の aspect が、home の分はユーザの aspect が選ぶ�
 - **ログイン画面の項目は版を持ちません。** `Exec` は起動役 (`strata-hyprland-launch`) の絶対パス 1 つだけで、起動役はユーザの home-manager の現在の世代の `strata-hyprland-session` (`~/.local/state/home-manager/gcroots/current-home/home-path/bin/`) を起動するだけです。`Exec` に引用符や空白を入れないのは、GDM がそれで黙って既定のセッションに落ちるためです。Hyprland の版は home が決め、OS の側は home の更新に追従しません。`strata-hyprland-session` は、Nix と home-manager の環境を読み、`SSH_AUTH_SOCK` が空か配布元の gpg-agent の既定の受付なら gcr の受付に付け替えて、`start-hyprland` を起動します
 - `NIXOS_OZONE_WL=1` は Hyprland の `env` で渡します (GNOME のセッションには効かせないため)
 
-GNOME は残るので、ログイン画面 (GDM) の歯車でセッションを `Hyprland` に切り替えてください。
+GNOME は残るので、ログイン画面 (GDM) の歯車でセッションを `Hyprland (strata)` に切り替えてください。歯車は、ユーザを選んでパスワードを打つ画面になってから右下に出ます (ユーザの一覧の画面には出ません)。
 
 主なキー (`$mainMod` は Super):
 
