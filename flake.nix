@@ -70,6 +70,24 @@
       nixosFeatures = homeLib.filter (n: denTest.den.ful.strata.${n} ? nixos) featureNames;
       homeFeatures = homeLib.filter (n: denTest.den.ful.strata.${n} ? homeManager) featureNames;
 
+      # 機能を 1 つだけ並べた機械・home が、機能ごとに評価できる (仕組みと機能 1 つだけ。評価だけ)。
+      # 機能ごとに別の検査にする。1 つの検査にまとめると、全部の機械・home を 1 つのプロセスで評価することになり、
+      # メモリが足りなくなる (まとめた形では nix flake check が約 18GB 使い、16GB の CI の実行機が落ちた)
+      featureAloneChecks = homeLib.listToAttrs (
+        map (
+          n:
+          homeLib.nameValuePair "feature-alone-nixos-${n}" (
+            evalCheck "feature-alone-nixos-${n}" (drvOf nixosT."t-feature-${n}".config.system.build.toplevel)
+          )
+        ) nixosFeatures
+        ++ map (
+          n:
+          homeLib.nameValuePair "feature-alone-home-${n}" (
+            evalCheck "feature-alone-home-${n}" (drvOf homesT."alice@home-feature-${n}".activationPackage)
+          )
+        ) homeFeatures
+      );
+
       # 機能のパッケージ (名前の先頭)。選んでいない機能のものが home.packages に入っていないことを見る。
       featurePackagePrefixes = [
         "hyprland-"
@@ -311,6 +329,7 @@
 
       checks.${system} =
         profileChecks
+        // featureAloneChecks
         // denTools.checks
         // {
           # 形の検査・届き方の検査・ひな形の試験 (わざと外した例が検知されること)
@@ -366,14 +385,6 @@
             (drvOf nixosT.t-all.config.system.build.toplevel)
             (drvOf homesT."alice@home-all".activationPackage)
           ];
-
-          # 機能を 1 つだけ並べた機械・home が、機能ごとに評価できる (仕組みと機能 1 つだけ。評価だけ)。
-          feature-each-alone = evalCheck "feature-each-alone" {
-            nixos = homeLib.genAttrs nixosFeatures (
-              n: drvOf nixosT."t-feature-${n}".config.system.build.toplevel
-            );
-            home = homeLib.genAttrs homeFeatures (n: drvOf homesT."alice@home-feature-${n}".activationPackage);
-          };
 
           # 仕組みだけの home に、機能のパッケージが入っていない (選んでいない機能は入らない)。
           feature-none-selected =

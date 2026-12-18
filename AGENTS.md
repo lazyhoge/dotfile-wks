@@ -54,7 +54,7 @@ nix run .#new-profile -- <名前>                                   # den/profil
 2. 「ここに書く」の所に中身を書く (`enable` の option・`mkIf` は書かない。中身をそのまま書く)
 3. `git add <作ったファイル>` (flake は git に入っているファイルしか読まない)
 4. 機械・ユーザの aspect の `includes` に並べる (例は `den/example.nix`)。組に入れるなら `den/profiles/` のファイルに足す
-5. 検査: `nix flake check` (形 `den-shape`・届き方 `den-reach`・検査の試験 `den-selftest`・届き方の一覧 `den-reach-up-to-date`・機能 1 つだけの機械・home `feature-each-alone` など)。
+5. 検査: `nix flake check` (形 `den-shape`・届き方 `den-reach`・検査の試験 `den-selftest`・届き方の一覧 `den-reach-up-to-date`・機能 1 つだけの機械・home `feature-alone-*` など)。メモリの少ない機械では `bash tests/run-checks.sh` (検査を 1 つずつ別のプロセスで走らせる。`nix flake check` は全部を 1 つのプロセスで評価し、約 18GB 使う)。
    使う側の見本は `bash tests/den-consumer/check.sh`
 6. 届き方の一覧 (土台だけの機械・home との差。版は載せない) が古いと言われたら `nix run .#gen-den-reach` で作り直し、差分 (`docs/den-reach.md`) を読む。意図しない機能の増減が無いかを見る
 
