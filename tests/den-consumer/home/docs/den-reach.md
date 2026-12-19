@@ -25,6 +25,7 @@
 | `strata/hyprland` | ○ | ○ |  |
 | `strata/shell` | - | ○ |  |
 | `strata/ssh` | - | ○ |  |
+| `strata/vscode` | - | ○ |  |
 | `strata/wezterm` | - | ○ |  |
 
 実際に入ったパッケージ (`home.packages`。土台だけの機械・home との差。名前だけで、版は載せない):
@@ -108,6 +109,7 @@
 | `strata/hyprland` | ○ | ○ |  |
 | `strata/shell` | - | ○ |  |
 | `strata/ssh` | - | ○ |  |
+| `strata/vscode` | - | ○ |  |
 | `strata/wezterm` | - | ○ |  |
 
 実際に入ったパッケージ (`home.packages`。土台だけの機械・home との差。名前だけで、版は載せない):
@@ -190,6 +192,7 @@
 | `strata/hyprland` | ○ | ○ |  |
 | `strata/shell` | - | ○ |  |
 | `strata/ssh` | - | ○ |  |
+| `strata/vscode` | - | ○ |  |
 | `strata/wezterm` | - | ○ |  |
 
 実際に入ったパッケージ (`home.packages`。土台だけの機械・home との差。名前だけで、版は載せない):
