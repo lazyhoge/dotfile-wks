@@ -76,7 +76,7 @@ flowchart TB
 | home | `cli` | core・shell・git・ssh・devtools (GUI の依存なし)。`programs.home-manager.enable`・ユーザの `nix.gc` |
 | home | `desktop-hyprland` | core・hyprland・fcitx5・fonts・wezterm・browser。`programs.home-manager.enable` |
 
-組に入れず、利用者が足し算で選ぶもの: OS の `strata.hyprland` (ログイン画面の項目)・`strata.wireshark`・`strata.secure-boot-shim`・`strata.fcitx5`、home の `strata.desktop-apps`・`strata.git.signingKey` (既定 null)。
+組に入れず、利用者が足し算で選ぶもの: OS の `strata.hyprland` (ログイン画面の項目)・`strata.wireshark`・`strata.secure-boot-shim`・`strata.fcitx5`、home の `strata.desktop-apps` (VS Code は `strata.vscode` に分けてあり、macOS の home も選べる)・`strata.git.signingKey` (既定 null)。
 
 - 理由: 組に機械の値が入っていると、Secure Boot を使わない機械が同じ組を使えません。用途 (CLI だけ・標準のデスクトップ・Hyprland の人) が1つの組に混ざっていると、GUI の要らない機械が GUI の依存を負います。以前の 1 つの組 `workstation` は、OS の側が GNOME + Hyprland + wireshark + zsh 固定、home の側が 10 機能すべてで、この混ざりの例でした
 - 組が仕組み (`strata.core`) を includes に持つのは、組を並べれば仕組みも入るようにするためです。同じ aspect が複数の道 (機械の aspect と組の両方) から並んでも、den が 1 つにまとめます (二重に入りません)。組を使わず機能だけを並べるときは、機械・ユーザの aspect に `strata.core` も並べます
@@ -124,7 +124,7 @@ root でしか用意できないものだけが約束として残ります。今
 - 印は版 2 です。版 1 の `contract`・`features` に、NixOS の側だけが `nixpkgs = { release; version; }` (OS の nixpkgs の版。例: `26.05`・`26.05.20261211.d80303f`) を足します。NixOS 以外 (`strata-setup-host` が置く印) は OS の nixpkgs が無いので `nixpkgs` を載せません (版は 2)。OS と home は別々に更新されるので、**読む側 (適用の時点の検査) は版 1 も版 2 も読みます**。版 1 は「nixpkgs の情報なし」として扱い、知らない版 (3 以上) は「contract が合わない」です
 - nixpkgs の版の検査: 印に `nixpkgs.release` があり、home の nixpkgs の release (`lib.trivial.release`) と違うとき、両方の版と直し方 (機械の flake とユーザの flake の strata をそれぞれ `nix flake update strata` で揃える) を出します。既定は警告だけで、`strata.strictHostCheck = true` なら止めます。理由: Hyprland は home の版、GPU のドライバは OS の版を使うので、離れると描画が壊れうるからです。**見るのは release だけです。同じ release の中の離れ (例: 同じ `26.05` で日付が違う) は見ません**。同じ release で nixpkgs が離れる害は、今は確かめていません
 - 適用の時点の既定が警告なのは、共有の機械で、root を持たない利用者が自分の home を当てられなくなるのを避けるためです
-- `strata.hostOs` と実際の OS (`/etc/NIXOS` の有無) の食い違いも、適用の最初に止めます (home の aspect に書いた値を取り違えても、黙って当たらない)
+- `strata.hostOs` と実際の OS (`/etc/NIXOS` の有無。darwin は `uname` も) の食い違いも、適用の最初に止めます (home の aspect に書いた値を取り違えても、黙って当たらない)
 - 捨てた案: 実物を調べる (常駐が動いているか、ファイルが在るか)。土台ごとに調べ方が変わり、検査のコードが増えます。印は「供給する側が用意したと言っているもの」の一覧で、どの土台でも同じ形です
 
 ### D5 ログイン画面の項目は版を持たない
@@ -195,7 +195,7 @@ NixOS のユーザの D-Bus (dbus-broker) は、起動の登録の置き場を�
 | 値の option | `strata.<機能>.<項目>` (camelCase)。機能が NixOS か home の module の中で宣言する。有効にする option (`enable`) は持たない | `strata.hyprland.terminal`・`strata.secureBootShim.loaderDirs` |
 | 実行ファイル | `strata-<すること>` | `strata-setup-host`・`strata-hyprland-session` |
 | 環境変数 | `STRATA_<対象>`。試験用の差し替えに使う | `STRATA_HOST_STAMP` |
-| OS の種類 | home-manager の語をそのまま使う | `nixos`・`genericLinux` |
+| OS の種類 | home-manager の語をそのまま使う | `nixos`・`genericLinux`・`darwin` |
 | 利用者の flake の input | `strata` | `nix flake update strata` |
 
 個人の名前・頭文字・機械の名前は、公開の木に置きません。見本の値は `alice`・`example-user` のような仮の名前と、書き換えを求める `CHANGE-ME` だけです。

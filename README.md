@@ -71,6 +71,7 @@ nix run .#switch
 ひな形の既定は組 `strata.cli` (端末だけ) です。Hyprland のデスクトップを使うなら、`den/home.nix` の includes に `strata.desktop-hyprland` を足し (ひな形のコメントを外す)、
 Ubuntu では `sudo strata-setup-host` を 1 回打ちます (GPU の初回設定とログイン画面の項目。「[層の間の約束](#層の間の約束-os-の側が用意するもの)」)。
 `den/home.nix` の `strata.hostOs` は、この home を当てる OS が NixOS なら `nixos`、Ubuntu など NixOS 以外なら `genericLinux` です (ひな形の既定は `genericLinux`)。
+macOS (nix-darwin を使う Mac も、home-manager だけの Mac も) の home は `darwin` です。Mac では `strata.core`・`strata.shell`・`strata.git`・`strata.ssh`・`strata.wezterm`・`strata.vscode` が評価でき (見本: `den/example.nix` の `example-mac-user@example-mac`)、Hyprland など Linux だけの機能は選びません。nix-darwin の機械も機械の aspect に `strata.core` を並べると、`strata.host.provides` を宣言でき、印 `/etc/strata/host.json` を置きます (ログイン画面の項目・`strata.users` は NixOS だけ)。VS Code 本体を Homebrew に任せるなら、home の側で `programs.vscode.package = null;` と書きます
 
 Nix を入れるところから、GPU・zsh・ログイン画面の設定までは「[NixOS 以外 (Ubuntu) で使う](#nixos-以外-ubuntu-で使う)」を見てください。
 
@@ -147,7 +148,7 @@ nix run .#switch
 
 - `den.homes` に `<ユーザ名>@<ホスト名>` の出力が無いときは、ある出力名の一覧を出して止まります (ひな形の `den/home.nix` の `username`・`hostName` を、`echo "$USER"`・`hostname` の出力に揃えます)
 - `STRATA_FLAKE=<path>` で当てる flake を手元のディレクトリに替えられます
-- NixOS か NixOS 以外か (`strata.hostOs`) は、home の aspect (`<ユーザ>@<ホスト名>`) に書いた値で決まります。実際の OS と食い違うと (`/etc/NIXOS` の有無で見ます)、適用の最初に「違う」と分かる文言で止めます
+- NixOS・NixOS 以外・macOS か (`strata.hostOs`。`nixos`・`genericLinux`・`darwin`) は、home の aspect (`<ユーザ>@<ホスト名>`) に書いた値で決まります。実際の OS と食い違うと (`/etc/NIXOS` の有無で見ます。`darwin` は加えて `uname` が Darwin かも見ます)、適用の最初に「違う」と分かる文言で止めます
 
 ## 機能と組
 
@@ -159,7 +160,7 @@ den の aspect が、機能 (`den/features/<名前>.nix`) と組 (`den/profiles/
 
 | aspect | 層 | 中身 |
 | --- | --- | --- |
-| `strata.core` | OS・home | 仕組み。flakes の有効化・`strata.users` (アカウントを作る・admin なら wheel)・`strata.host.provides` と印・`strata.sessionEntries` (ログイン画面の項目)・`strata.hostOs` (`nixos` か `genericLinux`)・適用の時点の検査・`strata.host.requires`・`strata.host.provisioners`・`strata-setup-host`。機能の名前は知らない。組が持つので、組を並べれば入る |
+| `strata.core` | OS・home | 仕組み。flakes の有効化・`strata.users` (アカウントを作る・admin なら wheel)・`strata.host.provides` と印・`strata.sessionEntries` (ログイン画面の項目)・`strata.hostOs` (`nixos`・`genericLinux`・`darwin`)。OS の分は NixOS と nix-darwin の両方に持つ (nix-darwin は印と `strata.host.provides` だけ)・適用の時点の検査・`strata.host.requires`・`strata.host.provisioners`・`strata-setup-host`。機能の名前は知らない。組が持つので、組を並べれば入る |
 | `strata.nix-defaults` | OS | nix の gc・auto-optimise-store・trusted-users |
 | `strata.cli-tools` | OS | git (`programs.git`) と vim。全員が使う最小の道具 |
 | `strata.locale-ja` | OS | タイムゾーン Asia/Tokyo と ja_JP のロケール |
@@ -176,7 +177,8 @@ den の aspect が、機能 (`den/features/<名前>.nix`) と組 (`den/profiles/
 | `strata.git` | home | `programs.git` の共通の設定。**名前とメールは含まない** (利用者が `programs.git.settings.user` で設定。空か `CHANGE-ME` のままだと評価が止まる) |
 | `strata.ssh` | home | `programs.ssh` の共通の設定 (`AddKeysToAgent`・github.com のみ)。agent は GNOME の gcr-ssh-agent を使い、`SSH_AUTH_SOCK` を zsh にも届ける |
 | `strata.devtools` | home | direnv (nix-direnv)・glab・端末の道具 (ripgrep・fd・bat・jq・btop・gh・zoxide)・neovim (`EDITOR`・`vi`・`vim`)。デスクトップには依存しない |
-| `strata.desktop-apps` | home | 画面のアプリ。VS Code と拡張 (direnv を含む)・drawio・remmina。wireshark は OS の側 (`strata.wireshark`) |
+| `strata.desktop-apps` | home | 画面のアプリ。drawio・remmina。VS Code は `strata.vscode` を includes で持つ。wireshark は OS の側 (`strata.wireshark`) |
+| `strata.vscode` | home | VS Code の設定と拡張 (direnv を含む)。macOS の home も選べる (本体を Homebrew に任せるなら `programs.vscode.package = null;`)。Linux では Copilot が OpenSSL 3 を見つけられる手当てが入る |
 | `strata.wezterm` | home | WezTerm (日本語フォント) |
 | `strata.browser` | home | Vivaldi (Wayland ネイティブ・fcitx5 で日本語入力。unfree) |
 
@@ -438,7 +440,7 @@ MOK に登録する鍵は、lanzaboote の `pkiBundle` の db 鍵 (`/var/lib/sbc
 ```
 flake.nix                                  denModules・denful (機能・組)・templates・nixosConfigurations・homeConfigurations (例の機械と home)・apps・checks
 den-module.nix                             使う側と strata 自身が den の評価に足す module (denModules.{default,base}。switch・単独の home の既定)
-den/core.nix・den/_core/                   仕組みの aspect strata.core。_core/nixos・_core/home (約束・strata.users・印・hostOs・setup-host)・contract.nix (約束の正本)・session-entry.nix
+den/core.nix・den/_core/                   仕組みの aspect strata.core。_core/nixos・_core/darwin・_core/home (約束・strata.users・印・hostOs・setup-host)・contract.nix (約束の正本)・session-entry.nix
 den/features/<機能>.nix                    機能の aspect (1 ファイル 1 aspect)。付属 (スクリプト・値の正本・分けた module) は _<機能>/
 den/profiles/<組>.nix                      組の aspect (minimal・desktop-gnome・cli・desktop-hyprland)。機能を includes で並べるだけ
 den/namespace.nix・den/example.nix         namespace strata の宣言・評価の試験と見本のための例の機械と home

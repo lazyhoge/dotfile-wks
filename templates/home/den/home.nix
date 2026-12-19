@@ -52,6 +52,6 @@ in
       };
   };
 
-  # この機械 (home) だけの差。strata.hostOs は、この home を当てる OS が NixOS なら nixos、Ubuntu など NixOS 以外なら genericLinux
+  # この機械 (home) だけの差。strata.hostOs は、この home を当てる OS が NixOS なら nixos、Ubuntu など NixOS 以外の Linux なら genericLinux、macOS なら darwin (darwin は Hyprland など Linux だけの機能を選ばない)
   den.aspects.${home}.homeManager.strata.hostOs = "genericLinux";
 }
