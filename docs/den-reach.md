@@ -268,6 +268,29 @@
 - `xterm`
 - `yelp`
 
+### home example-mac-user@example-mac (aarch64-darwin)
+
+選んだ aspect (includes をたどった全部。den.ful の namespace のもの。関数の includes は中身を見られず 0 個):
+
+| aspect | OS の分 | home の分 | 備考 |
+|---|---|---|---|
+| `strata/core` | ○ | ○ |  |
+| `strata/git` | - | ○ |  |
+| `strata/shell` | - | ○ |  |
+| `strata/ssh` | - | ○ |  |
+| `strata/vscode` | - | ○ |  |
+| `strata/wezterm` | - | ○ |  |
+
+実際に入ったパッケージ (`home.packages`。土台だけの機械・home との差。名前だけで、版は載せない):
+
+- `eza`
+- `fzf`
+- `git`
+- `nix-zsh-completions`
+- `starship`
+- `wezterm`
+- `zsh`
+
 ### home example-user@example-host-den (x86_64-linux)
 
 選んだ aspect (includes をたどった全部。den.ful の namespace のもの。関数の includes は中身を見られず 0 個):
@@ -286,6 +309,7 @@
 | `strata/hyprland` | ○ | ○ |  |
 | `strata/shell` | - | ○ |  |
 | `strata/ssh` | - | ○ |  |
+| `strata/vscode` | - | ○ |  |
 | `strata/wezterm` | - | ○ |  |
 
 実際に入ったパッケージ (`home.packages`。土台だけの機械・home との差。名前だけで、版は載せない):
@@ -368,6 +392,7 @@
 | `strata/hyprland` | ○ | ○ |  |
 | `strata/shell` | - | ○ |  |
 | `strata/ssh` | - | ○ |  |
+| `strata/vscode` | - | ○ |  |
 | `strata/wezterm` | - | ○ |  |
 
 実際に入ったパッケージ (`home.packages`。土台だけの機械・home との差。名前だけで、版は載せない):

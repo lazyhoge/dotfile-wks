@@ -449,6 +449,27 @@
               echo ${drvPath} > $out
             '';
 
+          # macOS (aarch64-darwin) の home (den/example.nix の example-mac-user@example-mac) が評価できる (Linux の drvPath まで。ビルドはしない)。
+          # darwin では Linux だけの部品 (systemd の D-Bus の読み直し・gcr の SSH_AUTH_SOCK) が入らず、home の場所が /Users になり、VS Code 本体を home-manager が入れない
+          eval-home-darwin =
+            let
+              h = exHomes."example-mac-user@example-mac";
+              c = h.config;
+              failed = failedNames {
+                "strata.hostOs が darwin" = c.strata.hostOs == "darwin";
+                "home の場所が /Users" = c.home.homeDirectory == "/Users/example-mac-user";
+                "D-Bus の読み直しの手順が無い" = !(c.home.activation ? strataReloadUserDbus);
+                "VS Code 本体は入れない (package = null)" = c.programs.vscode.enable && c.programs.vscode.package == null;
+                "zsh に gcr の SSH_AUTH_SOCK の受付が無い" = !(homeLib.hasInfix "gcr" c.programs.zsh.envExtra);
+                "strata-setup-host が入らない" = !(homeLib.any (p: homeLib.getName p == "strata-setup-host") c.home.packages);
+                "system が darwin" = h.pkgs.stdenv.hostPlatform.isDarwin;
+              };
+            in
+            if failed == [ ] then
+              evalCheck "eval-home-darwin" (drvOf h.activationPackage)
+            else
+              throw "macOS の home の検査が落ちた: ${homeLib.concatStringsSep ", " failed}";
+
           # OS の分を持つ機能を全部並べた機械と、home の分を持つ機能を全部並べた home が評価できる (機能同士が衝突しない)。
           eval-all-features = evalCheck "eval-all-features" [
             (drvOf nixosT.t-all.config.system.build.toplevel)
