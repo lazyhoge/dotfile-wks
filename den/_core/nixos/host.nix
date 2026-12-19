@@ -9,17 +9,7 @@ let
   provided = lib.attrNames (lib.filterAttrs (_: v: v) config.strata.host.provides);
 in
 {
-  options.strata.host.provides = lib.mkOption {
-    type = lib.types.attrsOf lib.types.bool;
-    default = { };
-    example = {
-      my-desktop = true;
-    };
-    description = ''
-      この機械の OS の側が用意した機能 (home の側が `strata.host.requires` で頼れるもの)。
-      中身が自分で `strata.host.provides.<名前> = true;` と名乗る。true のものの名前が印に載る。
-    '';
-  };
+  imports = [ ../provides-option.nix ];
 
   # 印の版 2: この OS の nixpkgs の版 (release と version) を載せる。home を当てるとき、release が離れていたら知らせる (den/_core/contract.nix)
   config.environment.etc."strata/host.json".text = contract.mkStampText {
