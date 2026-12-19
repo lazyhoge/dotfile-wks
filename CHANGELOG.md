@@ -5,6 +5,10 @@
 
 ## 未リリース
 
+### 直したもの (VS Code の Copilot)
+
+- `strata.desktop-apps` の VS Code で、Copilot が「OpenSSL 3 が要る」と言って動かないのを直しました。VS Code 本体に入っている Copilot の実行部品 (copilot-sdk の `runtime.node`) が `libssl.so.3` を名前で探すので、VS Code の探す場所 (RUNPATH) に OpenSSL を足しています (`programs.vscode.package` を `mkDefault` で差し替え。自分で `package` を決めている flake には効きません)。nix-ld では直りません。検査 `vscode-copilot-openssl` が、ビルドした VS Code で確かめます
+
 ### 壊す変更 (den の形だけにする。docs/design.md の D3・D9・D10)
 
 今までの組み立ての形 (`lib.mkHost`・`lib.mkHome`・`nixosModules`・`homeModules`・`strata.<機能>.enable`) をやめ、den の形だけにしました。自分の flake は `den/` の aspect に書き直します (README の「使い方」・`templates/`)。

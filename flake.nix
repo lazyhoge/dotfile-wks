@@ -377,6 +377,40 @@
               throw "den の検査そのものの試験が落ちた:\n${homeLib.concatStringsSep "\n" denTools.selftest.problems}";
         }
         // {
+          # VS Code 本体に入っている Copilot の実行部品 (copilot-sdk の runtime.node) が、OpenSSL 3 を見つけられる。
+          # 見つけられないと、Copilot が「OpenSSL 3 が要る」と言って動かない (den/features/desktop-apps.nix の手当て)。
+          # VS Code をビルドして、中身を見る (評価だけでは分からない)。nixpkgs が自分で libssl を足すようになっても通る。
+          # runtime.node が無いときも落とす (置き場所か作りが変わったので、手当てを見直す合図)。
+          vscode-copilot-openssl =
+            let
+              vscode = homesT."alice@vm-session".config.programs.vscode.package;
+            in
+            pkgs.runCommand "vscode-copilot-openssl" { nativeBuildInputs = [ pkgs.patchelf ]; } ''
+              found=0
+              while IFS= read -r f; do
+                found=1
+                if patchelf --print-needed "$f" | grep -q '^libssl\.so\.3$\|/libssl\.so\.3$'; then
+                  echo "合: $f (libssl.so.3 を直接読む)"
+                  continue
+                fi
+                ok=0
+                IFS=: read -r -a dirs <<< "$(patchelf --print-rpath "$f")"
+                for d in "''${dirs[@]}"; do
+                  if [ -e "$d/libssl.so.3" ] && [ -e "$d/libcrypto.so.3" ]; then ok=1; fi
+                done
+                if [ "$ok" != 1 ]; then
+                  echo "否: $f の探す場所に libssl.so.3・libcrypto.so.3 が無い ($(patchelf --print-rpath "$f"))" >&2
+                  exit 1
+                fi
+                echo "合: $f (探す場所に OpenSSL 3 がある)"
+              done < <(find ${vscode}/lib/vscode/resources/app/node_modules -path '*copilot-sdk*' -name runtime.node)
+              if [ "$found" != 1 ]; then
+                echo "否: copilot-sdk の runtime.node が ${vscode} に無い。置き場所か作りが変わった。手当てを見直す" >&2
+                exit 1
+              fi
+              touch $out
+            '';
+
           # 例の機械・home (den/example.nix) の評価だけを確かめる (ビルドはしない)。
           # drvPath の文字列から依存の記録を外し、評価した結果だけを強制する。
           eval-host =
