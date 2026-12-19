@@ -9,7 +9,7 @@
       # NixOS 側の programs.ssh.startAgent は有効にしない (gcr-ssh-agent と同時には有効にできない)。
       # gcr-ssh-agent は NixOS の services.gnome.gcr-ssh-agent で、既定では GNOME
       # (services.gnome.gnome-keyring) と一緒に有効になる。GNOME を入れない構成では自分で有効にする。
-      { config, lib, ... }:
+      { config, lib, pkgs, ... }:
       {
         config = {
           programs.ssh = {
@@ -49,7 +49,8 @@
           # 聞く受付 (gcr/ssh) ではなく、gcr の中の素の ssh-agent (gcr/.ssh) を指す。
           # 画面の前にいなくても、デスクトップで載せた鍵がそのまま使える。
           # gcr/.ssh は gcr の中の作りなので、無ければ何もしない。
-          programs.zsh.envExtra = lib.mkIf config.programs.zsh.enable ''
+          # gcr は GNOME の部品なので Linux のときだけ入れる (darwin の agent は home の側が SSH_AUTH_SOCK で決める)。
+          programs.zsh.envExtra = lib.mkIf (config.programs.zsh.enable && pkgs.stdenv.hostPlatform.isLinux) ''
             if [[ -z $SSH_AUTH_SOCK || $SSH_AUTH_SOCK == $XDG_RUNTIME_DIR/gnupg/S.gpg-agent.ssh ]]; then
               if [[ -n $SSH_CONNECTION && -S $XDG_RUNTIME_DIR/gcr/.ssh ]]; then
                 export SSH_AUTH_SOCK=$XDG_RUNTIME_DIR/gcr/.ssh
